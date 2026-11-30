@@ -31,7 +31,7 @@ export function renderExplore(root: HTMLElement): () => void {
     <header class="topbar"><h1>${t('exploreTitle')} ${cityName(city)}</h1><div class="spacer"></div>
       <button class="icon-btn" data-action="refresh" aria-label="${t('refresh')}">⟳</button></header>
     <div class="content">
-      ${paymentsNotice()}
+      ${paymentsNotice({ dismissible: true })}
       <input class="input search" id="q" type="search" placeholder="${t('search')}" value="${filters.search}" aria-label="${t('search')}" />
       <div class="chips" role="group" aria-label="Categorías">
         <button class="chip-btn ${filters.category === null ? 'on' : ''}" data-action="cat" data-slug="">${t('allCategories')}</button>
