@@ -333,6 +333,19 @@ try {
   check('Aceptación simultánea: una sola asignación', winners === 1, `asignaciones=${winners}`);
   check('Aceptación simultánea: un ganador y un aviso al perdedor en la interfaz', wonUi === 1 && lostMsg >= 1, `ganador=${wonUi} avisos=${lostMsg}`);
 
+  // ---- Solicitud gratis (solidaria) ----
+  const submitFree = await createRequest(A, '¿Está abierta la biblioteca?', 'texto');
+  await A.page.click('[data-action="reward"][data-v="0"]');
+  const reqFree = await submitFree();
+  await waitText(A, 'solicitud solidaria');
+  await open(B, '#/explorar');
+  await B.page.select('#reward', 'free');
+  await waitText(B, '¿Está abierta la biblioteca?');
+  check('Solicitud gratis: se crea y aparece con el filtro "Solo gratis"', (await text(B)).includes('Gratis'));
+  await shot(B, '14-gratis');
+  await B.page.select('#reward', '');
+  void reqFree;
+
   // ---- Solicitud vencida ----
   const submit4 = await createRequest(A, 'Solicitud que vencerá pronto', 'texto');
   const req4 = await submit4();

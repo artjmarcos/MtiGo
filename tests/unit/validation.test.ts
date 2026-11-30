@@ -9,8 +9,14 @@ const ok: RequestDraft = {
 describe('validación de solicitudes (cliente)', () => {
   test('borrador válido', () => expect(validateRequestDraft(ok)).toEqual({}));
   test('errores por campo', () => {
-    const e = validateRequestDraft({ ...ok, title: 'ab', description: 'x', category: '', evidenceType: '', rewardClp: 50, address: '', expiresInMinutes: 5 });
+    const e = validateRequestDraft({ ...ok, title: 'ab', description: 'x', category: '', evidenceType: '', rewardClp: 20, address: '', expiresInMinutes: 5 });
     expect(Object.keys(e).sort()).toEqual(['address', 'category', 'description', 'evidenceType', 'expiresInMinutes', 'rewardClp', 'title']);
+  });
+  test('recompensa gratis o desde $50', () => {
+    expect(validateRequestDraft({ ...ok, rewardClp: 0 })).toEqual({});
+    expect(validateRequestDraft({ ...ok, rewardClp: 50 })).toEqual({});
+    expect(validateRequestDraft({ ...ok, rewardClp: 20 }).rewardClp).toBeTruthy();
+    expect(validateRequestDraft({ ...ok, rewardClp: Number.NaN }).rewardClp).toBeTruthy();
   });
   test('recompensa debe ser entera y en rango', () => {
     expect(validateRequestDraft({ ...ok, rewardClp: 1000.5 }).rewardClp).toBeTruthy();

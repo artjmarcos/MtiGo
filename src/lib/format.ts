@@ -35,6 +35,11 @@ export const EVIDENCE_LABEL: Record<EvidenceType, string> = {
 
 const clp = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
 
+/** Recompensa para mostrar: "💚 Gratis" cuando es 0. */
+export function formatReward(amount: number): string {
+  return amount === 0 ? '💚 Gratis' : formatClp(amount);
+}
+
 export function formatClp(amount: number): string {
   return `$${clp.format(Math.round(amount))}`;
 }

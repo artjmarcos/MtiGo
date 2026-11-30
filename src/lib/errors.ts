@@ -7,7 +7,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_DESCRIPTION: 'La descripción debe tener entre 10 y 500 caracteres.',
   INVALID_CATEGORY: 'Categoría no válida.',
   INVALID_EVIDENCE_TYPE: 'Tipo de evidencia no válido.',
-  INVALID_REWARD: 'La recompensa debe estar entre $100 y $50.000 CLP.',
+  INVALID_REWARD: 'La recompensa puede ser gratis ($0) o entre $50 y $50.000 CLP.',
   INVALID_ADDRESS: 'Indica una dirección válida.',
   INVALID_CITY: 'Ciudad no disponible todavía.',
   INVALID_EXPIRY: 'El vencimiento debe estar entre 10 minutos y 72 horas.',

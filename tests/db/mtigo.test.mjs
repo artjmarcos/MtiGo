@@ -120,7 +120,8 @@ describe('Creación de solicitudes (validación en servidor)', () => {
       [{ p_title: 'abc' }, 'INVALID_TITLE'],
       [{ p_description: 'corta' }, 'INVALID_DESCRIPTION'],
       [{ p_category_slug: 'inexistente' }, 'INVALID_CATEGORY'],
-      [{ p_reward_clp: 50 }, 'INVALID_REWARD'],
+      [{ p_reward_clp: 20 }, 'INVALID_REWARD'],
+      [{ p_reward_clp: -1 }, 'INVALID_REWARD'],
       [{ p_reward_clp: 999999 }, 'INVALID_REWARD'],
       [{ p_address: '' }, 'INVALID_ADDRESS'],
       [{ p_city_slug: 'santiago' }, 'INVALID_CITY'], // no existe
@@ -147,6 +148,15 @@ describe('Creación de solicitudes (validación en servidor)', () => {
     const se = await db.session(E);
     for (let i = 0; i < 5; i++) await se.rpc('create_request', requestInput());
     await expectError(se.rpc('create_request', requestInput()), 'MTIGO_TOO_MANY_ACTIVE');
+  });
+
+  test('recompensas bajas y solicitudes gratis (solidarias)', async () => {
+    const G = await db.createUser('Gratis'); const sg = await db.session(G);
+    const [free] = await sg.rpc('create_request', requestInput({ p_reward_clp: 0 }));
+    const [low] = await sg.rpc('create_request', requestInput({ p_reward_clp: 50 }));
+    assert.equal(free.reward_clp, 0); assert.equal(low.reward_clp, 50);
+    const onlyFree = await sc.rpc('list_available_requests', { p_max_reward: 0 });
+    assert.ok(onlyFree.some((x) => x.id === free.id) && !onlyFree.some((x) => x.id === low.id));
   });
 
   test('ubicación manual sin coordenadas es válida', async () => {

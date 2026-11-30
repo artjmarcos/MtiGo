@@ -93,12 +93,12 @@ export function createRequest(i: CreateRequestInput) {
 }
 
 export interface ListFilters {
-  citySlug: string; category: string | null; minReward: number | null; search: string;
+  citySlug: string; category: string | null; minReward: number | null; maxReward?: number | null; search: string;
   lat: number | null; lng: number | null; radiusKm: number | null;
 }
 export function listAvailable(f: ListFilters) {
   return rpc<ListedRequest[]>('list_available_requests', {
-    p_city_slug: f.citySlug, p_category_slug: f.category, p_min_reward: f.minReward, p_max_reward: null,
+    p_city_slug: f.citySlug, p_category_slug: f.category, p_min_reward: f.minReward, p_max_reward: f.maxReward ?? null,
     p_search: f.search || null, p_lat: f.lat, p_lng: f.lng, p_radius_km: f.radiusKm, p_limit: 100, p_offset: 0,
   });
 }
