@@ -25,7 +25,9 @@ export function requestCard(r: RequestRow & { distance_m?: number | null; reques
         <span>${EVIDENCE_LABEL[r.evidence_type]}</span>
       </div>
       <div class="row between card-foot">
-        <span class="reward">${formatClp(r.reward_clp)} <small>CLP · ${t('referential')}</small></span>
+        ${r.reward_clp === 0
+          ? html`<span class="reward reward-free">💚 Gratis <small>· solidaria</small></span>`
+          : html`<span class="reward">${formatClp(r.reward_clp)} <small>CLP · ${t('referential')}</small></span>`}
         ${r.requester_name ? html`<span class="muted small">${t('by')}: ${r.requester_name}</span>` : ''}
       </div>
       ${extra ?? ''}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { effectiveStatus, formatClp, formatDistance, timeRemaining, relativeTime } from '../../src/lib/format';
+import { effectiveStatus, formatClp, formatReward, formatDistance, timeRemaining, relativeTime } from '../../src/lib/format';
 
 const now = new Date('2026-11-20T12:00:00Z');
 const plus = (min: number) => new Date(now.getTime() + min * 60000).toISOString();
@@ -9,6 +9,8 @@ describe('formato', () => {
     expect(formatClp(1000)).toBe('$1.000');
     expect(formatClp(50000)).toBe('$50.000');
     expect(formatClp(100)).toBe('$100');
+    expect(formatReward(0)).toBe('💚 Gratis');
+    expect(formatReward(500)).toBe('$500');
   });
   test('tiempo restante', () => {
     expect(timeRemaining(plus(-1), now)).toBeNull();

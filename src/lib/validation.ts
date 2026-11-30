@@ -18,7 +18,7 @@ export interface RequestDraft {
 export const LIMITS = {
   titleMin: 5, titleMax: 80,
   descriptionMin: 10, descriptionMax: 500,
-  rewardMin: 100, rewardMax: 50000,
+  rewardMin: 50, rewardMax: 50000,
   addressMin: 3, addressMax: 200,
   expiryMinMinutes: 10, expiryMaxMinutes: 72 * 60,
   radiusMin: 100, radiusMax: 5000,
@@ -40,8 +40,8 @@ export function validateRequestDraft(d: RequestDraft): FieldErrors {
     e.description = `La descripción debe tener entre ${LIMITS.descriptionMin} y ${LIMITS.descriptionMax} caracteres.`;
   if (!d.category) e.category = 'Elige una categoría.';
   if (!d.evidenceType) e.evidenceType = 'Elige el tipo de evidencia.';
-  if (!Number.isInteger(d.rewardClp) || d.rewardClp < LIMITS.rewardMin || d.rewardClp > LIMITS.rewardMax)
-    e.rewardClp = `La recompensa debe estar entre $${LIMITS.rewardMin} y $${LIMITS.rewardMax.toLocaleString('es-CL')} CLP.`;
+  if (!Number.isInteger(d.rewardClp) || (d.rewardClp !== 0 && (d.rewardClp < LIMITS.rewardMin || d.rewardClp > LIMITS.rewardMax)))
+    e.rewardClp = `La recompensa puede ser gratis ($0) o entre $${LIMITS.rewardMin} y $${LIMITS.rewardMax.toLocaleString('es-CL')} CLP.`;
   if (address.length < LIMITS.addressMin || address.length > LIMITS.addressMax)
     e.address = 'Indica una dirección o lugar.';
   if (d.expiresInMinutes < LIMITS.expiryMinMinutes || d.expiresInMinutes > LIMITS.expiryMaxMinutes)

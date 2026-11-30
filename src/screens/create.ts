@@ -51,8 +51,11 @@ export function renderCreate(root: HTMLElement): () => void {
         <p class="field-error" data-err="evidenceType" hidden></p>
 
         <label class="label" for="reward">${t('rewardClp')}</label>
-        <input class="input" id="reward" type="number" inputmode="numeric" min="${LIMITS.rewardMin}" max="${LIMITS.rewardMax}" step="100" value="1000" />
-        <div class="chips">${[500, 1000, 2000, 5000].map((v) => html`<button type="button" class="chip-btn" data-action="reward" data-v="${v}">${formatClp(v)}</button>`)}</div>
+        <input class="input" id="reward" type="number" inputmode="numeric" min="0" max="${LIMITS.rewardMax}" step="50" value="500" />
+        <div class="chips">
+          <button type="button" class="chip-btn chip-free" data-action="reward" data-v="0">💚 Gratis</button>
+          ${[200, 500, 1000, 2000].map((v) => html`<button type="button" class="chip-btn" data-action="reward" data-v="${v}">${formatClp(v)}</button>`)}</div>
+        <p class="muted small">Gratis = solicitud solidaria: alguien te ayuda sin recompensa.</p>
         <p class="field-error" data-err="rewardClp" hidden></p>
 
         <label class="label" for="addr">${t('address')} · ${cityName(city)}</label>
@@ -116,7 +119,7 @@ export function renderCreate(root: HTMLElement): () => void {
   }
 
   onAction(root, {
-    reward: (el) => { ($('#reward', root) as HTMLInputElement).value = el.dataset.v ?? '1000'; },
+    reward: (el) => { ($('#reward', root) as HTMLInputElement).value = el.dataset.v ?? '500'; },
     openmap: () => void openMap(),
     loc: async (el) => {
       const label = el.textContent;
@@ -141,7 +144,8 @@ export function renderCreate(root: HTMLElement): () => void {
       description: inputValue('#desc', root),
       category: inputValue('#cat', root),
       evidenceType: ((root.querySelector('input[name="ev"]:checked') as HTMLInputElement | null)?.value ?? '') as EvidenceType | '',
-      rewardClp: Number(inputValue('#reward', root)),
+      // Campo vacío ≠ gratis: para gratis hay que elegirlo (0).
+      rewardClp: inputValue('#reward', root).trim() === '' ? Number.NaN : Number(inputValue('#reward', root)),
       address: inputValue('#addr', root),
       expiresInMinutes: Number(inputValue('#exp', root)),
       lat: coords?.lat ?? null,

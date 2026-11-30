@@ -4,7 +4,7 @@ import { emptyState, errorState, paymentsNotice, spinner, toast } from '../lib/u
 import { listAvailable, expireOverdue, type ListedRequest } from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { getCurrentPosition } from '../lib/geo';
-import { formatClp } from '../lib/format';
+import { formatClp, formatReward } from '../lib/format';
 import { config } from '../config';
 import { state, cityName, categoryOf } from '../state';
 import { requestCard } from './components';
@@ -15,6 +15,7 @@ import { createMap, pinIcon } from '../lib/map';
 const filters = {
   category: null as string | null,
   minReward: null as number | null,
+  freeOnly: false,
   search: '',
   near: false,
   view: 'list' as 'list' | 'map',
@@ -40,7 +41,8 @@ export function renderExplore(root: HTMLElement): () => void {
       <div class="row gap wrap">
         <select class="input input-sm" id="reward" aria-label="Recompensa mínima">
           <option value="">${t('anyReward')}</option>
-          ${[1000, 3000, 5000, 10000].map((v) => html`<option value="${v}" ${filters.minReward === v ? raw('selected') : ''}>≥ ${formatClp(v)}</option>`)}
+          <option value="free" ${filters.freeOnly ? raw('selected') : ''}>💚 Solo gratis</option>
+          ${[500, 1000, 3000, 5000].map((v) => html`<option value="${v}" ${filters.minReward === v ? raw('selected') : ''}>≥ ${formatClp(v)}</option>`)}
         </select>
         <button class="btn btn-sm ${filters.near ? 'btn-teal' : 'btn-secondary'}" data-action="near">📍 ${filters.near ? t('nearMeOn') : t('nearMe')}</button>
         <div class="seg" role="tablist">
@@ -62,7 +64,7 @@ export function renderExplore(root: HTMLElement): () => void {
       }
       const coords = filters.near ? state.lastCoords : null;
       items = await listAvailable({
-        citySlug: city, category: filters.category, minReward: filters.minReward, search: filters.search.trim(),
+        citySlug: city, category: filters.category, minReward: filters.minReward, maxReward: filters.freeOnly ? 0 : null, search: filters.search.trim(),
         lat: coords?.lat ?? null, lng: coords?.lng ?? null, radiusKm: coords ? 5 : null,
       });
       await draw();
@@ -116,7 +118,8 @@ export function renderExplore(root: HTMLElement): () => void {
 
   ($('#reward', root) as HTMLSelectElement).addEventListener('change', (ev) => {
     const v = (ev.target as HTMLSelectElement).value;
-    filters.minReward = v ? Number(v) : null;
+    filters.freeOnly = v === 'free';
+    filters.minReward = v && v !== 'free' ? Number(v) : null;
     void load();
   });
   $('#q', root).addEventListener('input', (ev) => {
@@ -143,7 +146,7 @@ async function drawMap(el: HTMLElement, items: ListedRequest[]): Promise<() => v
     const cat = categoryOf(r.category_slug);
     const lat = Number(r.lat); const lng = Number(r.lng);
     bounds.push([lat, lng]);
-    L.marker([lat, lng], { icon: pinIcon(L, `${escapeHtml(cat.icon)} ${escapeHtml(formatClp(r.reward_clp))}`), title: r.title }).addTo(map)
+    L.marker([lat, lng], { icon: pinIcon(L, `${escapeHtml(cat.icon)} ${escapeHtml(formatReward(r.reward_clp))}`), title: r.title }).addTo(map)
       .on('click', () => { location.hash = `#/solicitud/${r.id}`; });
   }
   if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17, animate: false });

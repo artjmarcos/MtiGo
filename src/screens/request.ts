@@ -84,7 +84,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
           <h2 class="card-title big">${r.title}</h2>
           <p>${textToHtml(r.description)}</p>
           <dl class="facts">
-            <dt>${t('reward')}</dt><dd><b class="reward">${formatClp(r.reward_clp)} CLP</b> <span class="muted small">(${t('referential')})</span></dd>
+            <dt>${t('reward')}</dt><dd>${r.reward_clp === 0 ? html`<b class="reward reward-free">💚 Gratis</b> <span class="muted small">(solicitud solidaria)</span>` : html`<b class="reward">${formatClp(r.reward_clp)} CLP</b> <span class="muted small">(${t('referential')})</span>`}</dd>
             <dt>${t('address')}</dt><dd>${r.address}, ${cityName(r.city_slug)}
               ${r.lat !== null && r.lng !== null ? html` · <a href="${mapsLink(Number(r.lat), Number(r.lng))}" target="_blank" rel="noopener">Ver en mapa</a>` : ''}
               ${r.radius_m ? html`<br><span class="muted small">Radio: ${r.radius_m} m</span>` : ''}</dd>
