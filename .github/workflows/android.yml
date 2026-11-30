@@ -40,7 +40,7 @@ jobs:
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" | tail -20
 
       # Caché de Gradle entre ejecuciones (más rápido y menos descargas).
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Instalar dependencias
         run: npm ci
