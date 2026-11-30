@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { html, mount, $, $opt, onAction, busy, raw, type Raw } from '../lib/dom';
-import { confirmAction, dialog, errorState, paymentsNotice, screenHeader, spinner, statusBadge, textToHtml, toast } from '../lib/ui';
+import { celebrate, confirmAction, dialog, errorState, paymentsNotice, screenHeader, spinner, statusBadge, textToHtml, toast } from '../lib/ui';
 import * as api from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { capturePhoto, syncServerTime } from '../lib/camera';
@@ -324,7 +324,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     },
     approve: async (btn) => {
       if (!(await confirmAction(t('approve'), t('approveConfirm')))) return;
-      await run(btn, () => api.reviewEvidence(id, true, null), t('approved'));
+      await run(btn, async () => { await api.reviewEvidence(id, true, null); celebrate(); }, t('approved'));
     },
     reject: async (btn) => {
       const res = await dialog({ title: t('rejectTitle'), danger: true, confirmText: t('reject'), input: { placeholder: t('rejectReasonPh'), required: true, minLength: 5, multiline: true } });

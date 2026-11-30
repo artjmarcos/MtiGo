@@ -122,7 +122,7 @@ async function start(): Promise<void> {
   setLocale('es');
   if (Capacitor.isNativePlatform()) {
     StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
-    StatusBar.setBackgroundColor({ color: '#4CAF50' }).catch(() => undefined);
+    StatusBar.setBackgroundColor({ color: '#FFF8F0' }).catch(() => undefined);
   }
   if (!isConfigured()) { notConfigured(); await SplashScreen.hide().catch(() => undefined); return; }
 

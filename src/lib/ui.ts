@@ -99,8 +99,40 @@ export function emptyState(message: string, icon = '🔎'): Raw {
   return html`<div class="empty"><div class="empty-icon">${icon}</div><p>${message}</p></div>`;
 }
 
-export function paymentsNotice(): Raw {
-  return html`<div class="notice notice-orange" role="note">💳 ${t('paymentsDisabled')}</div>`;
+const PAY_KEY = 'mtigo.payNoticeHidden';
+// La política de seguridad (CSP) no permite onclick en línea: se delega aquí.
+document.addEventListener('click', (ev) => {
+  const b = (ev.target as HTMLElement).closest?.('[data-hide-pay]');
+  if (!b) return;
+  try { localStorage.setItem(PAY_KEY, '1'); } catch { /* sin almacenamiento */ }
+  b.parentElement?.remove();
+});
+
+export function paymentsNotice(opts: { dismissible?: boolean } = {}): Raw {
+  const KEY = PAY_KEY;
+  if (opts.dismissible) {
+    let hidden = false;
+    try { hidden = localStorage.getItem(KEY) === '1'; } catch { /* sin almacenamiento */ }
+    if (hidden) return raw('');
+  }
+  return html`<div class="notice-pay" role="note"><span>💳 Pagos aún no habilitados: la recompensa es referencial.</span>
+    ${opts.dismissible ? html`<button type="button" class="x" aria-label="Ocultar aviso" data-hide-pay>✕</button>` : ''}</div>`;
+}
+
+/** Celebración breve al aprobar (responde a la acción de la persona). */
+export function celebrate(): void {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div');
+  el.className = 'celebrate';
+  const pin = 'M512 210c-150 0-262 112-262 258 0 190 262 412 262 412s262-222 262-412c0-146-112-258-262-258z';
+  let hearts = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    hearts += `<svg class="h" viewBox="0 0 24 24" style="--dx:${Math.round(Math.cos(a) * 160)}px;--dy:${Math.round(Math.sin(a) * 200)}px;animation-delay:${0.25 + (i % 3) * 0.05}s"><path d="M12 21s-7-4.5-9.5-9C.8 8.6 3 5 6.5 5c2 0 3.5 1.2 5.5 3 2-1.8 3.5-3 5.5-3C21 5 23.2 8.6 21.5 12 19 16.5 12 21 12 21z" fill="${i % 2 ? '#FF8A00' : '#43A047'}"/></svg>`;
+  }
+  el.innerHTML = `<svg class="big" viewBox="60 150 904 770"><path d="${pin}" fill="#43A047" transform="rotate(-26 512 880)"/><path d="${pin}" fill="#FF8A00" opacity=".9" transform="rotate(26 512 880)"/><circle cx="512" cy="560" r="46" fill="#fff"/></svg>${hearts}`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1500);
 }
 
 export function screenHeader(title: string, backHref?: string, extra: Raw = raw('')): Raw {

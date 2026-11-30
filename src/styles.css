@@ -273,3 +273,44 @@ textarea.input { resize: vertical; }
 .story-lead { font-family: var(--brand-font); font-weight: 800; font-size: 1.3rem; color: var(--green-d); text-align: center; margin: 0; }
 .story p { margin: 0; }
 .story-end { font-family: var(--brand-font); font-weight: 700; text-align: center; color: var(--teal-d); margin-top: 6px !important; }
+
+/* ===== v0.6 — revisión de diseño: una sola identidad (crema + corazón) ===== */
+:root { --cream: #fff8f0; --ink: #263238; }
+/* Barras superiores claras, coherentes con el icono y la pantalla de carga */
+.topbar { background: var(--cream); color: var(--ink); box-shadow: none; border-bottom: 1px solid #f0e6da; }
+.topbar h1 { font-family: var(--brand-font); font-weight: 700; letter-spacing: -.3px; }
+.icon-btn { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+.topbar .btn-ghost { color: var(--teal-d); border-color: #e6d9c8; }
+body { background: var(--cream); }
+.bottom-nav { background: #fff; }
+/* Sin animación de entrada por tarjeta (cliché y salía pálido en capturas) */
+.req-card { animation: none; }
+/* Bienvenida e ingreso en crema, con el corazón como protagonista */
+.hero { background: var(--cream); color: var(--ink); }
+.hero-top::before { border: 0; background: #ffe0b2; opacity: .55; }
+.hero-top::after { border: 0; background: #c8e6c9; opacity: .55; }
+.hero h1 { color: var(--ink); }
+.hero .sub { color: #5f6b66; opacity: 1; }
+.hero-chips span { background: #fff; border: 0; color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .07); backdrop-filter: none; }
+.hero-top > * { position: relative; z-index: 1; }
+.sheet { box-shadow: 0 -6px 24px rgb(38 50 56 / .08); }
+.brand-light .brand-name { color: var(--ink); }
+.brand-light .brand-go { color: var(--teal); }
+.brand { flex-direction: column; gap: 6px; }
+.brand-name { font-size: 2.7rem; }
+/* El único momento animado al abrir: los dos pins se juntan y forman el corazón */
+.brand-intro .logo-mark path:first-of-type { animation: pin-l .9s cubic-bezier(.34,1.56,.64,1) both; transform-box: view-box; transform-origin: 512px 880px; }
+.brand-intro .logo-mark path:nth-of-type(2) { animation: pin-r .9s cubic-bezier(.34,1.56,.64,1) both; transform-box: view-box; transform-origin: 512px 880px; }
+.brand-intro .logo-mark circle { animation: dot-pop .35s .8s cubic-bezier(.34,1.56,.64,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes pin-l { from { transform: translateX(-60%) rotate(0deg); opacity: 0; } to { transform: rotate(-26deg); opacity: 1; } }
+@keyframes pin-r { from { transform: translateX(60%) rotate(0deg); opacity: 0; } to { transform: rotate(26deg); opacity: 1; } }
+@keyframes dot-pop { from { transform: scale(0); } to { transform: scale(1); } }
+/* Aviso de pagos compacto */
+.notice-pay { display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: .82rem; background: #fff3e0; color: #7a3d00; border-radius: 12px; border: 0; }
+.notice-pay .x { margin-left: auto; background: none; border: 0; font-size: 1rem; color: #7a3d00; min-width: 32px; min-height: 32px; cursor: pointer; }
+/* Celebración al aprobar */
+.celebrate { position: fixed; inset: 0; pointer-events: none; z-index: 250; display: grid; place-items: center; }
+.celebrate .big { width: 160px; animation: beat 1.1s ease both; filter: drop-shadow(0 8px 20px rgb(0 0 0 / .2)); }
+.celebrate .h { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; animation: fly 1.2s ease-out both; }
+@keyframes beat { 0% { transform: scale(0); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 45% { transform: scale(.95); } 60% { transform: scale(1.08); } 85% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes fly { from { transform: translate(-50%, -50%) scale(.4); opacity: 1; } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; } }
