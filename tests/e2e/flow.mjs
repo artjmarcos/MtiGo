@@ -91,19 +91,17 @@ try {
   }
   async function createRequest(p, title, evidence = 'foto_texto') {
     await open(p, `#/pedir`);
-    await p.page.waitForSelector('#title');
-    await p.page.type('#title', title);
-    await p.page.type('#desc', 'Quiero saber cuántas personas hay en la fila antes de ir.');
-    await p.page.select('#cat', 'banco');
-    await p.page.click(`input[name="ev"][value="${evidence}"]`);
-    await p.page.$eval('#reward', (el) => { el.value = ''; });
-    await p.page.type('#reward', '1500');
+    await p.page.waitForSelector('#ask');
+    await p.page.type('#ask', `${title} Quiero saber cuántas personas hay antes de ir.`);
     await p.page.type('#addr', 'BancoEstado, Pedro de Valdivia 640');
-    await p.page.select('#exp', '120');
+    await p.page.click('[data-action="reward"][data-v="otro"]');
+    await p.page.type('#reward', '1500');
+    if (evidence !== 'foto_texto') {
+      await p.page.click('details.more > summary');
+      await p.page.click(`input[name="ev"][value="${evidence}"]`);
+    }
     return async () => {
       await p.page.click('form button[type="submit"]');
-      await p.page.waitForSelector('.modal');
-      await confirmDialog(p);
       await p.page.waitForFunction(() => /#\/solicitud\//.test(location.hash), { timeout: 15000 });
       return p.page.evaluate(() => location.hash.split('/').pop());
     };
@@ -141,15 +139,19 @@ try {
 
   // Validación de formulario en el cliente.
   await open(A, `#/pedir`);
-  await A.page.waitForSelector('#title');
+  await A.page.waitForSelector('#ask');
   await A.page.click('form button[type="submit"]');
-  await waitText(A, 'El título debe tener');
+  await waitText(A, 'Cuéntanos un poco más');
   check('Formulario vacío muestra errores por campo', true);
 
   // ---- 1. A crea una solicitud ----
   const submitA = await createRequest(A, '¿Hay fila en BancoEstado?');
   await shot(A, '02-crear-solicitud');
   const reqId = await submitA();
+  {
+    const [q] = (await stack.admin.query(`select title, category_slug, evidence_type, expires_at - created_at > interval '115 minutes' as two_h from public.requests where id = $1`, [reqId])).rows;
+    check('Pedir en 3 toques: título y tema salen solos de la pregunta', q.title === '¿Hay fila en BancoEstado?' && q.category_slug === 'banco' && q.evidence_type === 'foto_texto' && q.two_h, JSON.stringify(q));
+  }
   await waitText(A, 'Esperando que un colaborador acepte');
   await shot(A, '03-detalle-solicitante');
   check('1. A crea la solicitud', /^[0-9a-f-]{36}$/.test(reqId), reqId);
@@ -173,7 +175,6 @@ try {
   // ---- 4. B acepta ----
   await click(B, `a[href="#/solicitud/${reqId}"]`);
   await click(B, '[data-action="accept"]');
-  await confirmDialog(B);
   await waitText(B, 'Entregar evidencia');
   check('4. B acepta la solicitud', true);
 
@@ -183,6 +184,9 @@ try {
   check('Validación: sin foto no permite enviar', true);
   check('No hay selector de galería ni de archivos en la entrega', (await B.page.$$('.deliver input[type="file"]')).length === 0);
   await B.ctx.overridePermissions(APP, ['camera']);
+  await B.page.$eval('[data-action="camera"]', (el) => el.scrollIntoView({ block: 'center' }));
+  const hit = await B.page.$eval('[data-action="camera"]', (el) => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return top === el || el.contains(top) ? 'ok' : (top?.outerHTML ?? 'null').slice(0, 200); });
+  if (hit !== 'ok') console.log('Botón cámara tapado por:', hit);
   await B.page.click('[data-action="camera"]');
   await B.page.waitForSelector('.camera video');
   await B.page.waitForFunction(() => { const v = document.querySelector('.camera video'); return v && v.videoWidth > 0; }, { timeout: 15000 });
@@ -194,7 +198,6 @@ try {
   await B.page.type('#ev-text', 'Hay solo 3 personas en la fila y 2 cajas atendiendo.');
   await shot(B, '05-entregar-evidencia');
   await B.page.click('[data-action="submit"]');
-  await confirmDialog(B);
   await waitText(B, 'Esperando revisión del solicitante');
   check('5. B entrega fotografía y texto', true);
   const [obj] = (await stack.admin.query(`select name, metadata from storage.objects where name like $1`, [`${reqId}/%`])).rows;
@@ -238,6 +241,7 @@ try {
   for (const p of [A, B]) {
     await open(p, `#/solicitud/${reqId}`);
     await waitText(p, 'Historial');
+    await p.page.click('details.card > summary');
     const t = await text(p);
     const ok = ['Disponible', 'Aceptada', 'En proceso', 'Evidencia entregada', 'Aprobada'].every((s) => t.includes(s));
     check(`8. ${p.label} consulta el historial completo`, ok, ok ? '' : t.slice(t.indexOf('Historial')));
@@ -300,10 +304,10 @@ try {
   const submit2 = await createRequest(A, '¿Está abierta la farmacia?', 'texto');
   const req2 = await submit2();
   await open(B, `#/solicitud/${req2}`);
-  await click(B, '[data-action="accept"]'); await confirmDialog(B);
+  await click(B, '[data-action="accept"]');
   await B.page.waitForSelector('#ev-text');
   await B.page.type('#ev-text', 'No pude ver bien.');
-  await B.page.click('[data-action="submit"]'); await confirmDialog(B);
+  await B.page.click('[data-action="submit"]');
   await waitText(B, 'Esperando revisión');
   await open(A, `#/solicitud/${req2}`);
   await click(A, '[data-action="reject"]');
@@ -323,8 +327,6 @@ try {
   await Promise.all([B, C].map((p) => open(p, `#/solicitud/${req3}`)));
   await Promise.all([B, C].map((p) => p.page.waitForSelector('[data-action="accept"]')));
   await Promise.all([B, C].map((p) => p.page.click('[data-action="accept"]')));
-  await Promise.all([B, C].map((p) => p.page.waitForSelector('.modal [data-r="ok"]')));
-  await Promise.all([B, C].map((p) => p.page.click('.modal [data-r="ok"]')));
   await new Promise((r) => setTimeout(r, 2500));
   const winners = (await stack.admin.query(`select count(*)::int n from public.request_assignments where request_id = $1`, [req3])).rows[0].n;
   const tB = await text(B); const tC = await text(C);

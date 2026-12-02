@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { html, mount, $, $opt, onAction, busy, inputValue, raw } from '../lib/dom';
-import { confirmAction, paymentsNotice, screenHeader, toast } from '../lib/ui';
+import { screenHeader, toast } from '../lib/ui';
+import { IDEAS, guessCategory, titleFromAsk } from '../lib/quick';
 import { createRequest } from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { getCurrentPosition, round6 } from '../lib/geo';
@@ -23,56 +24,73 @@ export function renderCreate(root: HTMLElement): () => void {
   const city = state.profile?.city_slug ?? config.defaultCity;
   let coords: { lat: number; lng: number; accuracy: number | null } | null = null;
 
+  let catManual = false;
+  const slugs = state.categories.map((c) => c.slug);
+
   mount(root, html`
     ${screenHeader(t('createTitle'), '#/explorar')}
     <div class="content">
-      ${paymentsNotice()}
-      <form id="f" novalidate class="stack">
-        <label class="label" for="title">${t('title')}</label>
-        <input class="input" id="title" maxlength="${LIMITS.titleMax}" placeholder="${t('titlePh')}" />
-        <p class="field-error" data-err="title" hidden></p>
-
-        <label class="label" for="desc">${t('description')}</label>
-        <textarea class="input" id="desc" rows="3" maxlength="${LIMITS.descriptionMax}" placeholder="${t('descriptionPh')}"></textarea>
-        <p class="field-error" data-err="description" hidden></p>
-
-        <label class="label" for="cat">${t('category')}</label>
-        <select class="input" id="cat">
-          <option value="">Elige…</option>
-          ${state.categories.map((c) => html`<option value="${c.slug}">${c.icon} ${c.name_es}</option>`)}
-        </select>
-        <p class="field-error" data-err="category" hidden></p>
-
-        <span class="label">${t('evidenceType')}</span>
-        <div class="seg seg-full" role="radiogroup">
-          ${(['foto', 'texto', 'foto_texto'] as EvidenceType[]).map((v) => html`
-            <label><input type="radio" name="ev" value="${v}" ${v === 'foto_texto' ? raw('checked') : ''} /><span>${EVIDENCE_LABEL[v]}</span></label>`)}
+      <form id="f" novalidate class="stack quick">
+        <label class="ask-label" for="ask">${t('askLabel')}</label>
+        <textarea class="input ask" id="ask" rows="3" maxlength="${LIMITS.descriptionMax}" placeholder="${t('askPh')}"></textarea>
+        <div class="chips" role="group" aria-label="Ideas rápidas">
+          ${IDEAS.map((i, n) => html`<button type="button" class="chip-btn" data-action="idea" data-i="${n}">${i.icon} ${i.label}</button>`)}
         </div>
-        <p class="field-error" data-err="evidenceType" hidden></p>
+        <p class="field-error" data-err="ask" hidden></p>
 
-        <label class="label" for="reward">${t('rewardClp')}</label>
-        <input class="input" id="reward" type="number" inputmode="numeric" min="0" max="${LIMITS.rewardMax}" step="50" value="500" />
-        <div class="chips">
+        <label class="label" for="addr">${t('whereLabel')} · ${cityName(city)}</label>
+        <input class="input" id="addr" maxlength="${LIMITS.addressMax}" placeholder="${t('addressPh')}" />
+        <div id="loc"></div>
+        <p class="field-error" data-err="address" hidden></p>
+
+        <span class="label">${t('rewardClp')}</span>
+        <div class="chips wrap-chips reward-chips" role="radiogroup">
           <button type="button" class="chip-btn chip-free" data-action="reward" data-v="0">💚 Gratis</button>
-          ${[200, 500, 1000, 2000].map((v) => html`<button type="button" class="chip-btn" data-action="reward" data-v="${v}">${formatClp(v)}</button>`)}</div>
-        <p class="muted small">Gratis = solicitud solidaria: alguien te ayuda sin recompensa.</p>
+          ${[200, 500, 1000].map((v) => html`<button type="button" class="chip-btn ${v === 500 ? 'on' : ''}" data-action="reward" data-v="${v}">${formatClp(v)}</button>`)}
+          <button type="button" class="chip-btn" data-action="reward" data-v="otro">Otro monto</button>
+        </div>
+        <input class="input" id="reward" type="number" inputmode="numeric" min="0" max="${LIMITS.rewardMax}" step="50" value="500" hidden aria-label="${t('rewardClp')}" />
         <p class="field-error" data-err="rewardClp" hidden></p>
 
-        <label class="label" for="addr">${t('address')} · ${cityName(city)}</label>
-        <input class="input" id="addr" maxlength="${LIMITS.addressMax}" placeholder="${t('addressPh')}" />
-        <p class="field-error" data-err="address" hidden></p>
-        <div id="loc"></div>
+        <details class="more">
+          <summary>${t('moreOptions')} <span class="muted small" id="more-sum"></span></summary>
+          <div class="stack">
+            <span class="label">${t('category')}</span>
+            <div class="chips wrap-chips" role="radiogroup" aria-label="${t('category')}">
+              ${state.categories.map((c) => html`<button type="button" class="chip-btn" data-action="cat" data-slug="${c.slug}">${c.icon} ${c.name_es}</button>`)}
+            </div>
+            <input type="hidden" id="cat" value="" />
+            <p class="field-error" data-err="category" hidden></p>
 
-        <label class="label" for="exp">${t('expiresIn')}</label>
-        <select class="input" id="exp">
-          ${EXPIRY_OPTIONS.map(([m, l]) => html`<option value="${m}" ${m === 120 ? raw('selected') : ''}>${l}</option>`)}
-        </select>
-        <p class="field-error" data-err="expiresInMinutes" hidden></p>
+            <span class="label">${t('evidenceType')}</span>
+            <div class="seg seg-full" role="radiogroup">
+              ${(['foto', 'texto', 'foto_texto'] as EvidenceType[]).map((v) => html`
+                <label><input type="radio" name="ev" value="${v}" ${v === 'foto_texto' ? raw('checked') : ''} /><span>${EVIDENCE_LABEL[v]}</span></label>`)}
+            </div>
+
+            <label class="label" for="exp">${t('expiresIn')}</label>
+            <select class="input" id="exp">
+              ${EXPIRY_OPTIONS.map(([m, l]) => html`<option value="${m}" ${m === 120 ? raw('selected') : ''}>${l}</option>`)}
+            </select>
+            <p class="field-error" data-err="expiresInMinutes" hidden></p>
+          </div>
+        </details>
 
         <p class="field-error" id="err" role="alert" hidden></p>
-        <button class="btn btn-primary btn-lg" type="submit">${t('publish')}</button>
+        <button class="btn btn-primary btn-lg block" type="submit">🚀 ${t('publishNow')}</button>
+        <p class="muted small center">${t('paymentsShort')}</p>
       </form>
     </div>`);
+
+  function setCategory(slug: string): void {
+    ($('#cat', root) as HTMLInputElement).value = slug;
+    root.querySelectorAll<HTMLElement>('[data-action="cat"]').forEach((b) => b.classList.toggle('on', b.dataset.slug === slug));
+    const c = state.categories.find((x) => x.slug === slug);
+    $('#more-sum', root).textContent = c ? `· ${c.icon} ${c.name_es} · 2 h` : '';
+  }
+  setCategory(guessCategory('', slugs));
+  const ask = $('#ask', root) as HTMLTextAreaElement;
+  ask.addEventListener('input', () => { if (!catManual) setCategory(guessCategory(ask.value, slugs)); });
 
   const locBox = $('#loc', root);
   let picker: MtigoMap | null = null;
@@ -119,7 +137,22 @@ export function renderCreate(root: HTMLElement): () => void {
   }
 
   onAction(root, {
-    reward: (el) => { ($('#reward', root) as HTMLInputElement).value = el.dataset.v ?? '500'; },
+    reward: (el) => {
+      const input = $('#reward', root) as HTMLInputElement;
+      root.querySelectorAll('[data-action="reward"]').forEach((b) => b.classList.toggle('on', b === el));
+      if (el.dataset.v === 'otro') { input.hidden = false; input.value = ''; input.focus(); return; }
+      input.hidden = true;
+      input.value = el.dataset.v ?? '500';
+    },
+    idea: (el) => {
+      const idea = IDEAS[Number(el.dataset.i)];
+      if (!idea) return;
+      ask.value = idea.text;
+      if (slugs.includes(idea.cat)) { setCategory(idea.cat); catManual = false; }
+      ask.focus();
+      ask.setSelectionRange(ask.value.length, ask.value.length);
+    },
+    cat: (el) => { catManual = true; setCategory(el.dataset.slug ?? 'otro'); },
     openmap: () => void openMap(),
     loc: async (el) => {
       const label = el.textContent;
@@ -139,28 +172,32 @@ export function renderCreate(root: HTMLElement): () => void {
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const radiusEl = root.querySelector('#radius') as HTMLSelectElement | null;
+    const question = ask.value.trim();
+    const address = inputValue('#addr', root).trim() || (coords ? t('pinnedPlace') : '');
     const draft: RequestDraft = {
-      title: inputValue('#title', root),
-      description: inputValue('#desc', root),
+      title: titleFromAsk(question),
+      description: question,
       category: inputValue('#cat', root),
       evidenceType: ((root.querySelector('input[name="ev"]:checked') as HTMLInputElement | null)?.value ?? '') as EvidenceType | '',
       // Campo vacío ≠ gratis: para gratis hay que elegirlo (0).
       rewardClp: inputValue('#reward', root).trim() === '' ? Number.NaN : Number(inputValue('#reward', root)),
-      address: inputValue('#addr', root),
+      address,
       expiresInMinutes: Number(inputValue('#exp', root)),
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
       radiusM: coords && radiusEl ? Number(radiusEl.value) : null,
     };
-    const errors = validateRequestDraft(draft);
+    const errors: Record<string, string | undefined> = { ...validateRequestDraft(draft) };
+    if (errors.title || errors.description) errors.ask = question.length < LIMITS.descriptionMin ? t('askTooShort') : (errors.description ?? errors.title);
+    if (errors.address) errors.address = t('whereMissing');
+    if (errors.category || errors.evidenceType || errors.expiresInMinutes) (root.querySelector('details.more') as HTMLDetailsElement).open = true;
     root.querySelectorAll<HTMLElement>('[data-err]').forEach((p) => {
-      const msg = errors[p.dataset.err as keyof RequestDraft];
+      const msg = errors[p.dataset.err as string];
       p.hidden = !msg; p.textContent = msg ?? '';
     });
     if (Object.keys(errors).length) { root.querySelector<HTMLElement>('[data-err]:not([hidden])')?.scrollIntoView({ block: 'center' }); return; }
 
     void busy(form.querySelector('button[type="submit"]'), async () => {
-      if (!(await confirmAction(t('publish'), `${t('publishConfirm')}\n\n${t('paymentsDisabled')}`))) return;
       try {
         const r = await createRequest({
           clientRequestId, title: draft.title.trim(), description: draft.description.trim(), category: draft.category,
