@@ -124,7 +124,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     }
     if (mine && mine.status === 'activa' && (r.status === 'aceptada' || r.status === 'en_proceso')) return deliverForm(r, mine);
     if (mine && r.status === 'evidencia_entregada') return html`<p class="notice notice-orange">${t('waitingReview')}</p>`;
-    if (!active && status === 'disponible') return html`<button class="btn btn-primary btn-lg block" data-action="accept">🙋 ${t('accept')}</button>`;
+    if (!active && status === 'disponible') return html`<button class="btn btn-primary btn-lg block" data-action="accept">🙋 ${t('acceptNow')}</button><p class="muted small center">${t('acceptHint')}</p>`;
     return raw('');
   }
 
@@ -135,12 +135,12 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
       <section class="card deliver">
         <h3>${t('deliverTitle')}</h3>
         <p class="muted small">${t('deliverBefore')} ${formatDateTime(a.due_at)} (${timeRemaining(a.due_at) ?? t('expired')})</p>
-        <label class="label" for="ev-text">${t('yourAnswer')}${needsText ? ' *' : ' (opcional)'}</label>
-        <textarea class="input" id="ev-text" rows="4" maxlength="${LIMITS.evidenceTextMax}" placeholder="${t('yourAnswerPh')}"></textarea>
         <span class="label">Fotos${needsPhoto ? ' *' : ' (opcional)'} · ${photos.length}/${LIMITS.maxPhotos}</span>
         <div class="photos">${photoItems()}</div>
         <div class="row gap" id="pickers" ${photos.length >= LIMITS.maxPhotos ? raw('hidden') : ''}>
           <button type="button" class="btn btn-teal btn-lg grow" data-action="camera">📷 ${t('takePhoto')}</button></div>
+        <label class="label" for="ev-text">${t('yourAnswer')}${needsText ? ' *' : ' (opcional)'}</label>
+        <textarea class="input" id="ev-text" rows="3" maxlength="${LIMITS.evidenceTextMax}" placeholder="${t('yourAnswerPh')}"></textarea>
         <p class="muted small">🔒 Las fotos se toman en el momento con la cámara de la app y llevan fecha y hora del servidor. No se aceptan fotos de la galería.</p>
         <p class="field-error" id="ev-err" role="alert" hidden></p>
         <button class="btn btn-primary btn-lg block" data-action="submit">📤 ${t('sendEvidence')}</button>
@@ -175,9 +175,9 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
   }
 
   function historyView(h: api.HistoryRow[]): Raw {
-    return html`<section class="card"><h3>🕒 ${t('history')}</h3><ol class="timeline">${h.map((x) => html`
+    return html`<details class="card"><summary><b>🕒 ${t('history')}</b></summary><ol class="timeline">${h.map((x) => html`
       <li><b>${STATUS_LABEL[x.to_status]}</b> <span class="muted small">${formatDateTime(x.created_at)}</span>
-      ${x.note ? html`<br><span class="small">${x.note}</span>` : ''}</li>`)}</ol></section>`;
+      ${x.note ? html`<br><span class="small">${x.note}</span>` : ''}</li>`)}</ol></details>`;
   }
 
   function photoItems(): Raw {
@@ -278,8 +278,8 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     retry: () => void load(),
     camera: () => void takePhoto(),
     accept: async (btn) => {
-      if (!(await confirmAction(t('accept'), t('acceptConfirm')))) return;
       await run(btn, () => api.acceptRequest(id), t('accepted'));
+      $opt('.deliver', body)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     release: async (btn) => {
       if (!(await confirmAction(t('release'), t('releaseConfirm'), true))) return;
@@ -315,7 +315,6 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
       const okPhotos = photos.filter((p) => p.status === 'ok').length;
       const problem = validateEvidence({ evidenceType: req.evidence_type, text, photoCount: okPhotos });
       if (problem) { err.hidden = false; err.textContent = problem; return; }
-      if (!(await confirmAction(t('sendEvidence'), t('sendEvidenceConfirm')))) return;
       await run(btn, async () => {
         const s = await ensureSubmission();
         await api.submitEvidence(s.id, text);

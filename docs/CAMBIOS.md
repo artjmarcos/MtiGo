@@ -33,3 +33,11 @@
 2. App móvil, legales, pruebas unitarias, contrato y E2E.
 3. Proyecto Android y workflows.
 4. Documentación e informe.
+
+## 0.8.0 — Pedir en 3 toques
+- Pedir: una sola pregunta ("¿Qué quieres saber?"); el título y el tema salen solos. Ideas rápidas (¿Hay fila?, ¿Está abierto?…).
+- Lugar: dirección o punto en el mapa (con "Estoy aquí" basta).
+- Recompensa con botones (💚 Gratis, $200, $500, $1.000, Otro monto).
+- Tema, tipo de respuesta y vencimiento quedan en "Más opciones" con valores por defecto (2 h, foto + texto).
+- Se quitaron las confirmaciones de Publicar, Aceptar ("Lo hago yo") y Enviar evidencia. Aprobar sigue pidiendo confirmación porque es definitivo.
+- Al aceptar, la pantalla baja directo a "Tomar foto". El historial queda plegado.

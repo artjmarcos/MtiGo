@@ -318,3 +318,15 @@ body { background: var(--cream); }
 /* Recompensa gratis (solidaria) */
 .reward-free { color: var(--green-d); }
 .chip-free { border-color: var(--green); color: var(--green-d); font-weight: 700; }
+
+/* ---------- Pedir en 3 toques ---------- */
+.quick .ask-label { font-size: 1.25rem; font-weight: 700; color: var(--ink, #222); margin-top: 4px; }
+.quick .ask { font-size: 1.05rem; min-height: 96px; }
+.wrap-chips { flex-wrap: wrap; overflow: visible; }
+.reward-chips .chip-btn.chip-free.on { background: var(--green); color: #fff; }
+details.more, details.card { border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; background: #fff; }
+details.more > summary, details.card > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+details.more > summary::-webkit-details-marker, details.card > summary::-webkit-details-marker { display: none; }
+details.more > summary::before, details.card > summary::before { content: '▸'; transition: transform .15s; }
+details[open].more > summary::before, details[open].card > summary::before { transform: rotate(90deg); }
+details.more[open] > .stack { margin-top: 10px; }
