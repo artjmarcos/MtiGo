@@ -1,4 +1,5 @@
 // Componentes de interfaz: avisos breves, diálogos de confirmación y estados.
+import { canGoForward } from './history';
 import { html, raw, escapeHtml, type Raw } from './dom';
 import { t } from '../i18n';
 import { STATUS_LABEL, STATUS_TONE, type RequestStatus } from './format';
@@ -135,9 +136,16 @@ export function celebrate(): void {
   setTimeout(() => el.remove(), 1500);
 }
 
+/** Botones "← Atrás" y "Adelante →" (como en un navegador). */
+export function histNav(fallback = '#/explorar'): Raw {
+  return html`<div class="histnav">
+    <button type="button" class="icon-btn" data-hist="back" data-fallback="${fallback}" aria-label="${t('back')}" title="${t('back')}">←</button>
+    <button type="button" class="icon-btn" data-hist="fwd" aria-label="${t('forward')}" title="${t('forward')}" ${canGoForward() ? '' : raw('disabled')}>→</button>
+  </div>`;
+}
+
 export function screenHeader(title: string, backHref?: string, extra: Raw = raw('')): Raw {
-  return html`<header class="topbar">
-    ${backHref ? html`<a class="icon-btn" href="${backHref}" aria-label="${t('back')}" data-back>←</a>` : ''}
+  return html`<header class="topbar">${histNav(backHref ?? '#/explorar')}
     <h1>${title}</h1><div class="spacer"></div>${extra}</header>`;
 }
 

@@ -1,3 +1,4 @@
+import { trackNavigation, canGoBack, canGoForward } from './lib/history';
 import { initPush } from './lib/push';
 import { refreshAlertZone } from './lib/alerts';
 import '@fontsource/poppins/latin-700.css';
@@ -47,7 +48,6 @@ const NAV_ROUTES = ['explore', 'activity', 'notifications', 'profile'];
 const navVisible = (name: string) => !!state.session && NAV_ROUTES.includes(name);
 
 let cleanup: (() => void) | void;
-let navDepth = 0;
 let recovering = false;
 
 const app = document.getElementById('app') as HTMLElement;
@@ -150,15 +150,19 @@ async function start(): Promise<void> {
   catch { toast(t('networkError'), 'error'); }
   await loadProfile();
 
-  window.addEventListener('hashchange', () => { navDepth++; render(); });
+  window.addEventListener('hashchange', () => { trackNavigation(); render(); });
   document.addEventListener('mtigo:badges', () => {
     const r = parseRoute(location.hash);
     drawNav(shell().nav, r.name, navVisible(r.name));
   });
-  // Botón "volver" de pantallas internas.
+  // Botones "← Atrás" y "Adelante →".
   document.addEventListener('click', (ev) => {
-    const back = (ev.target as HTMLElement).closest('[data-back]');
-    if (back && navDepth > 0) { ev.preventDefault(); history.back(); }
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-hist]');
+    if (!b) return;
+    ev.preventDefault();
+    if (b.dataset.hist === 'fwd') { if (canGoForward()) history.forward(); return; }
+    if (canGoBack()) history.back();
+    else go((b.dataset.fallback ?? '#/explorar').replace(/^#/, ''));
   });
 
   const offline = () => { const el = document.getElementById('offline'); if (el) el.hidden = navigator.onLine; };
@@ -168,8 +172,9 @@ async function start(): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     App.addListener('backButton', () => {
       const r = parseRoute(location.hash);
-      if (['explore', 'welcome'].includes(r.name) || navDepth === 0) void App.exitApp();
-      else history.back();
+      if (canGoBack()) history.back();
+      else if (!['explore', 'welcome'].includes(r.name)) go(state.session ? '/explorar' : '/bienvenida', true);
+      else void App.minimizeApp();
     });
     App.addListener('resume', () => { void refreshBadges(); void refreshAlertZone(); });
     // Vuelta desde Google/Facebook (io.artjmarcos.mtigo://login-callback).
@@ -180,6 +185,7 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refreshBadges(); });
   window.setInterval(() => { if (document.visibilityState === 'visible') void refreshBadges(); }, 60000);
 
+  trackNavigation(true);
   if (!location.hash || location.hash === '#' || location.hash === '#/') go(state.session ? '/explorar' : '/bienvenida', true);
   else render();
   offline();

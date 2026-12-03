@@ -48,3 +48,8 @@
 - Perfil: sección "Avisos cerca de ti" (activar, distancia, zona, notificaciones del celular). Explorar invita a activarlos.
 - Zona aproximada (~100 m), solo con la app abierta; se puede olvidar. Token se borra al cerrar sesión.
 - Requiere `ACTUALIZAR_3.sql` y la configuración de docs/NOTIFICACIONES.md.
+
+## 0.9.2 — Navegación más simple
+- Botones "← Atrás" y "Adelante →" en todas las pantallas, como un navegador. "Atrás" sin historial vuelve al inicio (Explorar).
+- Botón atrás de Android: retrocede; en el inicio minimiza la app en vez de cerrarla.
+- Explorar: se quitó la fila de categorías (la búsqueda sigue encontrando por texto).

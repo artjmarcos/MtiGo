@@ -334,3 +334,8 @@ details.more[open] > .stack { margin-top: 10px; }
 .nudge { display: flex; gap: 10px; align-items: center; background: #E8F5E9; border: 2px solid #C8E6C9; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
 .nudge p { margin: 0; flex: 1; font-size: .92rem; }
 .nudge .btn { white-space: nowrap; }
+
+/* ---------- Atrás / Adelante ---------- */
+.histnav { display: flex; gap: 4px; margin-right: 6px; flex-shrink: 0; }
+.histnav .icon-btn { font-size: 1.25rem; }
+.histnav .icon-btn:disabled { opacity: .3; cursor: default; }

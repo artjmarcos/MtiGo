@@ -167,15 +167,25 @@ try {
   await shot(B, '04-explorar-colaborador');
   check('2-3. B se registra y ve la solicitud real en Explorar', true);
   // Filtros.
-  await B.page.click('[data-action="cat"][data-slug="salud"]');
-  await waitText(B, 'No hay solicitudes disponibles');
-  await B.page.click('[data-action="cat"][data-slug=""]');
+  const fwdDisabled = await B.page.$eval('[data-hist="fwd"]', (b) => b.disabled);
+  await B.page.evaluate((id) => { location.hash = `#/solicitud/${id}`; }, reqId);
+  await waitText(B, 'Lo hago yo');
+  await click(B, '[data-hist="back"]');
+  await B.page.waitForFunction(() => location.hash === '#/explorar', { timeout: 10000 });
   await waitText(B, '¿Hay fila en BancoEstado?');
+  await click(B, '[data-hist="fwd"]');
+  await B.page.waitForFunction((id) => location.hash === `#/solicitud/${id}`, { timeout: 10000 }, reqId);
+  await waitText(B, 'Lo hago yo');
+  await click(B, '[data-hist="back"]');
+  await B.page.waitForFunction(() => location.hash === '#/explorar', { timeout: 10000 });
+  check('Botones ← Atrás y Adelante → funcionan como un navegador', fwdDisabled === true);
+  const noCats = await B.page.$('[data-action="cat"]');
+  check('Explorar ya no muestra la fila de categorías', noCats === null);
   await B.page.type('#q', 'farmacia');
   await waitText(B, 'No hay solicitudes disponibles');
   await B.page.$eval('#q', (el) => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await waitText(B, '¿Hay fila en BancoEstado?');
-  check('Filtros por categoría y búsqueda por texto', true);
+  check('Búsqueda por texto', true);
 
   // ---- 4. B acepta ----
   await click(B, `a[href="#/solicitud/${reqId}"]`);
