@@ -7,7 +7,7 @@ import { relativeTime } from '../lib/format';
 import { state } from '../state';
 
 const ICON: Record<string, string> = {
-  nueva_solicitud: '🆕', solicitud_aceptada: '🙋', evidencia_entregada: '📤', solicitud_aprobada: '✅',
+  nueva_solicitud: '🆕', solicitud_aceptada: '🙋', evidencia_entregada: '📤', solicitud_aprobada: '✅', pago_enviado: '💸', pago_recibido: '✅',
   solicitud_rechazada: '✖️', solicitud_cancelada: '🚫', solicitud_liberada: '↩️', nuevo_mensaje: '💬',
 };
 

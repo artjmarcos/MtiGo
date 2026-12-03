@@ -20,7 +20,7 @@ export function renderProfile(root: HTMLElement): void {
       const me = userId();
       const { profile, phone } = await api.getMyProfile(me);
       state.profile = profile; state.phone = phone;
-      const [blocks, alerts, perm] = await Promise.all([api.myBlocks(), api.myAlertSettings(), pushPermission()]);
+      const [blocks, alerts, perm, payInfo] = await Promise.all([api.myBlocks(), api.myAlertSettings(), pushPermission(), api.myPaymentInfo()]);
       const email = state.session?.user.email ?? '';
       mount(body, html`
         <section class="card">
@@ -52,6 +52,16 @@ export function renderProfile(root: HTMLElement): void {
                   ? html`<p class="small">📵 ${t('alertsPhoneBlocked')}</p>`
                   : html`<button type="button" class="btn btn-primary block" data-action="push-on">📱 ${t('alertsPhoneEnable')}</button>`}
           </div>
+        </section>
+        <section class="card stack" id="payinfo">
+          <h3>💸 ${t('payInfoTitle')}</h3>
+          <p class="muted small">${t('payInfoIntro')}</p>
+          <label class="label" for="paylink">${t('payLinkLabel')}</label>
+          <input class="input" id="paylink" type="url" inputmode="url" maxlength="300" placeholder="${t('payLinkPh')}" value="${payInfo.payment_link ?? ''}" />
+          <p class="muted small">${t('payLinkHelp')}</p>
+          <label class="label" for="paynote">${t('payNoteLabel')}</label>
+          <input class="input" id="paynote" maxlength="140" placeholder="${t('payNotePh')}" value="${payInfo.payment_note ?? ''}" />
+          <button type="button" class="btn btn-secondary" data-action="pay-save">💾 ${t('save')}</button>
         </section>
         <form id="f" class="card stack" novalidate>
           <label class="label" for="name">${t('displayName')}</label>
@@ -111,6 +121,12 @@ export function renderProfile(root: HTMLElement): void {
   let currentRadius = 3000;
   onAction(body, {
     retry: () => void load(),
+    'pay-save': (btn) => void busy(btn, async () => {
+      try {
+        await api.updatePaymentInfo(inputValue('#paylink', body).trim(), inputValue('#paynote', body).trim());
+        toast(t('payInfoSaved'), 'ok');
+      } catch (e) { toast(friendlyError(e), 'error'); }
+    }),
     radius: (btn) => {
       const m = Number(btn.dataset.m);
       void api.setAlertSettings(true, m).then(() => {

@@ -252,6 +252,38 @@ try {
   await waitText(A, 'Aprobada');
   check('7. A aprueba la evidencia', true);
 
+  // ---- 7b. Pago directo (MtiGo! no mueve dinero) ----
+  await waitText(A, 'Paga $1.500 a Benja');
+  await waitText(A, 'No dejó un link de pago');
+  // B agrega su link de pago en el perfil.
+  await open(B, '#/perfil');
+  await waitText(B, 'Cómo te pagan');
+  await B.page.type('#paylink', 'http://no-seguro.cl');
+  await click(B, '[data-action="pay-save"]');
+  await waitText(B, 'debe empezar con https://');
+  await B.page.$eval('#paylink', (el) => { el.value = ''; });
+  await B.page.type('#paylink', 'https://link.mercadopago.cl/benja-e2e');
+  await B.page.type('#paynote', 'También acepto efectivo');
+  await click(B, '[data-action="pay-save"]');
+  await waitText(B, 'Forma de pago guardada');
+  await open(A, `#/solicitud/${reqId}`);
+  await waitText(A, 'Abrir link de pago');
+  await waitText(A, 'link.mercadopago.cl');
+  await waitText(A, 'También acepto efectivo');
+  await shot(A, '07b-pagar');
+  check('Al aprobar, A ve el link de pago de B (solo https)', true);
+  await click(A, '[data-action="pay-sent"]');
+  await confirmDialog(A);
+  await waitText(A, 'Esperando que Benja lo confirme');
+  await open(B, `#/solicitud/${reqId}`);
+  await waitText(B, 'Ana dice que ya te pagó');
+  await click(B, '[data-action="pay-received"]');
+  await confirmDialog(B);
+  await waitText(B, 'Confirmaste que recibiste el pago');
+  await open(A, `#/solicitud/${reqId}`);
+  await waitText(A, 'Benja confirmó que recibió tu pago');
+  check('"Ya pagué" → "Recibí el pago" con avisos para ambos', true);
+
   // ---- 8. Historial para ambos ----
   for (const p of [A, B]) {
     await open(p, `#/solicitud/${reqId}`);
