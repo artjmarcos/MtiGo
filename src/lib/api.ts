@@ -203,3 +203,17 @@ export async function myBlocks(): Promise<{ blocked_id: string; name: string }[]
 export function requestAccountDeletion() { return rpc<void>('request_account_deletion'); }
 export function myEvidencePaths() { return rpc<string[]>('my_evidence_paths'); }
 export function deleteMyAccount() { return rpc<void>('delete_my_account'); }
+
+// ---------- Avisos cerca de ti / notificaciones push ----------
+export interface AlertSettings { enabled: boolean; radius_m: number; has_location: boolean; located_at: string | null; devices: number }
+export async function myAlertSettings(): Promise<AlertSettings> {
+  const rows = await rpc<AlertSettings[]>('my_alert_settings');
+  return rows[0] ?? { enabled: true, radius_m: 3000, has_location: false, located_at: null, devices: 0 };
+}
+export function setAlertSettings(enabled: boolean, radiusM: number) {
+  return rpc<void>('set_alert_settings', { p_enabled: enabled, p_radius_m: radiusM });
+}
+export function updateAlertLocation(lat: number, lng: number) { return rpc<void>('update_alert_location', { p_lat: lat, p_lng: lng }); }
+export function forgetAlertLocation() { return rpc<void>('forget_alert_location'); }
+export function registerPushToken(token: string, platform: string) { return rpc<void>('register_push_token', { p_token: token, p_platform: platform }); }
+export function unregisterPushToken(token: string) { return rpc<void>('unregister_push_token', { p_token: token }); }

@@ -1,0 +1,73 @@
+name: Supabase — función de notificaciones push
+
+# Instala (o actualiza) la función "push-send" en Supabase y le entrega la
+# cuenta de servicio de Firebase. Se ejecuta a mano desde Actions, o sola
+# cuando cambia el código de la función.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Revisar secretos
+        id: check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          missing=0
+          for v in SUPABASE_ACCESS_TOKEN FIREBASE_SERVICE_ACCOUNT VITE_SUPABASE_URL; do
+            if [ -z "${!v}" ]; then echo "::warning::Falta el secreto $v (ver docs/NOTIFICACIONES.md)"; missing=1; fi
+          done
+          if [ "$missing" = 1 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          ref=$(echo "$VITE_SUPABASE_URL" | sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#')
+          if ! echo "$ref" | grep -Eq '^[a-z0-9]{20}$'; then echo "::error::VITE_SUPABASE_URL no tiene la forma https://xxxx.supabase.co"; exit 1; fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          if ! printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.type==='service_account'&&j.private_key&&j.client_email&&j.project_id?0:1)})"; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT no es el JSON de una cuenta de servicio. Pega el archivo .json completo."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.check.outputs.skip != 'true'
+        with:
+          version: latest
+
+      - name: Guardar secreto de Firebase en Supabase
+        if: steps.check.outputs.skip != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | tr -d '\n')" > "$RUNNER_TEMP/push.env"
+          supabase secrets set --env-file "$RUNNER_TEMP/push.env" --project-ref "${{ steps.check.outputs.ref }}"
+          rm -f "$RUNNER_TEMP/push.env"
+
+      - name: Instalar la función push-send
+        if: steps.check.outputs.skip != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy push-send --no-verify-jwt --project-ref "${{ steps.check.outputs.ref }}" --use-api
+
+      - name: Probar la función
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          sleep 5
+          out=$(curl -s -X POST "https://${{ steps.check.outputs.ref }}.supabase.co/functions/v1/push-send" -H 'Content-Type: application/json' -d '{}')
+          echo "Respuesta: $out"
+          echo "$out" | grep -q '"ok":true' || { echo "::error::La función respondió con error (revisa el secreto de Firebase y que hayas ejecutado ACTUALIZAR_3.sql)"; exit 1; }

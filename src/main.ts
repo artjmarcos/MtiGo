@@ -1,3 +1,5 @@
+import { initPush } from './lib/push';
+import { refreshAlertZone } from './lib/alerts';
 import '@fontsource/poppins/latin-700.css';
 import '@fontsource/poppins/latin-800.css';
 import './styles.css';
@@ -140,7 +142,7 @@ async function start(): Promise<void> {
     if (event === 'USER_UPDATED' && recovering) recovering = false;
     if (event === 'SIGNED_OUT') { state.profile = null; state.unread = 0; state.activeCount = 0; go('/bienvenida', true); return; }
     if (event === 'SIGNED_IN' && !wasLogged) {
-      void loadProfile().then(() => { void refreshBadges(); render(); });
+      void loadProfile().then(() => { void refreshBadges(); void refreshAlertZone(); render(); });
     }
   });
 
@@ -169,7 +171,7 @@ async function start(): Promise<void> {
       if (['explore', 'welcome'].includes(r.name) || navDepth === 0) void App.exitApp();
       else history.back();
     });
-    App.addListener('resume', () => { void refreshBadges(); });
+    App.addListener('resume', () => { void refreshBadges(); void refreshAlertZone(); });
     // Vuelta desde Google/Facebook (io.artjmarcos.mtigo://login-callback).
     App.addListener('appUrlOpen', ({ url }) => {
       void handleCallbackUrl(url).then((err) => { if (err) toast(`No se pudo ingresar: ${err}`, 'error'); });
@@ -182,6 +184,8 @@ async function start(): Promise<void> {
   else render();
   offline();
   void refreshBadges();
+  void initPush(() => void refreshBadges()).catch(() => undefined);
+  void refreshAlertZone();
   await SplashScreen.hide().catch(() => undefined);
 }
 

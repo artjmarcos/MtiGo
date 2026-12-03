@@ -330,3 +330,7 @@ details.more > summary::-webkit-details-marker, details.card > summary::-webkit-
 details.more > summary::before, details.card > summary::before { content: '▸'; transition: transform .15s; }
 details[open].more > summary::before, details[open].card > summary::before { transform: rotate(90deg); }
 details.more[open] > .stack { margin-top: 10px; }
+.ok-text { color: var(--green-dark, #2E7D32); font-weight: 600; }
+.nudge { display: flex; gap: 10px; align-items: center; background: #E8F5E9; border: 2px solid #C8E6C9; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+.nudge p { margin: 0; flex: 1; font-size: .92rem; }
+.nudge .btn { white-space: nowrap; }

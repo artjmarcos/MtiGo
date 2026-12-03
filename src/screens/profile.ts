@@ -7,7 +7,9 @@ import { formatDateTime } from '../lib/format';
 import { sb } from '../supabase';
 import { go } from '../lib/router';
 import { config } from '../config';
-import { state, userId } from '../state';
+import { RADIUS_OPTIONS, forgetZoneTimestamp, refreshAlertZone } from '../lib/alerts';
+import { enablePush, forgetThisDevice, pushPermission } from '../lib/push';
+import { state, userId, cityName } from '../state';
 
 export function renderProfile(root: HTMLElement): void {
   mount(root, html`${screenHeader(t('profileTitle'))}<div class="content" id="body">${spinner()}</div>`);
@@ -18,13 +20,38 @@ export function renderProfile(root: HTMLElement): void {
       const me = userId();
       const { profile, phone } = await api.getMyProfile(me);
       state.profile = profile; state.phone = phone;
-      const blocks = await api.myBlocks();
+      const [blocks, alerts, perm] = await Promise.all([api.myBlocks(), api.myAlertSettings(), pushPermission()]);
       const email = state.session?.user.email ?? '';
       mount(body, html`
         <section class="card">
           <div class="avatar">${profile.display_name.slice(0, 1).toUpperCase()}</div>
           <p class="center"><b>${profile.display_name}</b><br><span class="muted small">${email}</span><br>
           <span class="muted small">Miembro desde ${formatDateTime(profile.created_at)}</span></p>
+        </section>
+        <section class="card stack alerts" id="alerts">
+          <h3>🔔 ${t('alertsTitle')}</h3>
+          <p class="muted small">${t('alertsIntro')}</p>
+          <label class="check"><input type="checkbox" id="al-on" ${alerts.enabled ? raw('checked') : ''} /><span>${t('alertsOn')}</span></label>
+          <div class="stack" id="al-more" ${alerts.enabled ? '' : raw('hidden')}>
+            <span class="label">${t('alertsRadius')}</span>
+            <div class="chips wrap-chips" role="radiogroup">
+              ${RADIUS_OPTIONS.map(([m, l]) => html`<button type="button" class="chip-btn ${m === alerts.radius_m ? 'on' : ''}" data-action="radius" data-m="${m}">${l}</button>`)}
+            </div>
+            <p class="small">${alerts.has_location
+              ? html`📍 ${t('alertsZoneOk')} <span class="muted">(${formatDateTime(alerts.located_at ?? '')})</span>`
+              : html`🏙️ ${t('alertsZoneNone')} ${cityName(profile.city_slug)}.`}</p>
+            <div class="row wrap">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="zone">📍 ${t('alertsUseLocation')}</button>
+              ${alerts.has_location ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="forget-zone">${t('alertsForget')}</button>` : ''}
+            </div>
+            ${perm === 'unavailable'
+              ? html`<p class="muted small">📱 ${t('alertsInAppOnly')}</p>`
+              : perm === 'granted'
+                ? html`<p class="small ok-text">📱 ${t('alertsPhoneOn')}</p>`
+                : perm === 'denied'
+                  ? html`<p class="small">📵 ${t('alertsPhoneBlocked')}</p>`
+                  : html`<button type="button" class="btn btn-primary block" data-action="push-on">📱 ${t('alertsPhoneEnable')}</button>`}
+          </div>
         </section>
         <form id="f" class="card stack" novalidate>
           <label class="label" for="name">${t('displayName')}</label>
@@ -33,7 +60,6 @@ export function renderProfile(root: HTMLElement): void {
           <input class="input" id="phone" type="tel" inputmode="tel" placeholder="+56 9 1234 5678" value="${phone ?? ''}" />
           <label class="label" for="city">${t('city')}</label>
           <select class="input" id="city">${state.cities.filter((c) => c.active).map((c) => html`<option value="${c.slug}" ${c.slug === profile.city_slug ? raw('selected') : ''}>${c.name}</option>`)}</select>
-          <label class="check"><input type="checkbox" id="notify" ${profile.notify_new_requests ? raw('checked') : ''} /><span>${t('notifyNew')}</span></label>
           <p class="field-error" id="err" role="alert" hidden></p>
           <button class="btn btn-primary" type="submit">${t('save')}</button>
         </form>
@@ -53,6 +79,16 @@ export function renderProfile(root: HTMLElement): void {
         <button class="btn btn-secondary block" data-action="logout">${t('logout')}</button>
         <button class="btn btn-danger-ghost block" data-action="delete">${t('deleteAccount')}</button>`);
 
+      ($('#al-on', body) as HTMLInputElement).addEventListener('change', (ev) => {
+        const on = (ev.target as HTMLInputElement).checked;
+        void api.setAlertSettings(on, currentRadius).then(async () => {
+          if (state.profile) state.profile.notify_new_requests = on;
+          toast(on ? t('alertsSavedOn') : t('alertsSavedOff'), 'ok');
+          await load();
+        }).catch((e) => toast(friendlyError(e), 'error'));
+      });
+      currentRadius = alerts.radius_m;
+
       const form = $('#f', body) as HTMLFormElement;
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
@@ -61,7 +97,7 @@ export function renderProfile(root: HTMLElement): void {
           try {
             state.profile = await api.updateMyProfile({
               displayName: inputValue('#name', body).trim(), citySlug: inputValue('#city', body),
-              phone: inputValue('#phone', body).trim(), notify: ($('#notify', body) as HTMLInputElement).checked,
+              phone: inputValue('#phone', body).trim(), notify: state.profile?.notify_new_requests ?? true,
             });
             err.hidden = true; toast(t('profileSaved'), 'ok');
           } catch (e) { err.hidden = false; err.textContent = friendlyError(e); }
@@ -72,14 +108,37 @@ export function renderProfile(root: HTMLElement): void {
     }
   }
 
+  let currentRadius = 3000;
   onAction(body, {
     retry: () => void load(),
+    radius: (btn) => {
+      const m = Number(btn.dataset.m);
+      void api.setAlertSettings(true, m).then(() => {
+        currentRadius = m;
+        body.querySelectorAll('[data-action="radius"]').forEach((b) => b.classList.toggle('on', b === btn));
+        toast(`${t('alertsRadiusSaved')} ${btn.textContent?.trim()}`, 'ok');
+      }).catch((e) => toast(friendlyError(e), 'error'));
+    },
+    zone: (btn) => void busy(btn, async () => {
+      try { await refreshAlertZone(true); toast(t('alertsZoneSaved'), 'ok'); await load(); }
+      catch (e) { toast(e instanceof Error ? e.message : friendlyError(e), 'error'); }
+    }),
+    'forget-zone': (btn) => void busy(btn, async () => {
+      try { await api.forgetAlertLocation(); forgetZoneTimestamp(); toast(t('alertsZoneForgotten'), 'ok'); await load(); }
+      catch (e) { toast(friendlyError(e), 'error'); }
+    }),
+    'push-on': (btn) => void busy(btn, async () => {
+      const ok = await enablePush().catch(() => false);
+      if (ok) { await refreshAlertZone(true).catch(() => undefined); toast(t('alertsPhoneOnToast'), 'ok'); }
+      else toast(t('alertsPhoneBlocked'), 'error');
+      window.setTimeout(() => void load(), 1500);
+    }),
     unblock: (btn) => void busy(btn, async () => {
       try { await api.unblockUser(btn.dataset.id ?? ''); await load(); } catch (e) { toast(friendlyError(e), 'error'); }
     }),
     logout: async (btn) => {
       if (!(await confirmAction(t('logout'), '¿Cerrar sesión en este dispositivo?'))) return;
-      await busy(btn, async () => { await sb().auth.signOut(); go('/bienvenida', true); });
+      await busy(btn, async () => { await forgetThisDevice(); forgetZoneTimestamp(); await sb().auth.signOut(); go('/bienvenida', true); });
     },
     delete: async (btn) => {
       const res = await dialog({

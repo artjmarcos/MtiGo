@@ -1,7 +1,9 @@
 import { t } from '../i18n';
-import { html, mount, $, onAction, raw } from '../lib/dom';
+import { html, mount, $, onAction, raw, busy } from '../lib/dom';
 import { emptyState, errorState, paymentsNotice, spinner, toast } from '../lib/ui';
-import { listAvailable, expireOverdue, type ListedRequest } from '../lib/api';
+import { enablePush, pushAvailable, pushPermission } from '../lib/push';
+import { refreshAlertZone } from '../lib/alerts';
+import { listAvailable, expireOverdue, myAlertSettings, type ListedRequest } from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { getCurrentPosition } from '../lib/geo';
 import { formatClp, formatReward } from '../lib/format';
@@ -33,6 +35,7 @@ export function renderExplore(root: HTMLElement): () => void {
       <button class="icon-btn" data-action="refresh" aria-label="${t('refresh')}">⟳</button></header>
     <div class="content">
       ${paymentsNotice({ dismissible: true })}
+      <div id="nudge"></div>
       <input class="input search" id="q" type="search" placeholder="${t('search')}" value="${filters.search}" aria-label="${t('search')}" />
       <div class="chips" role="group" aria-label="Categorías">
         <button class="chip-btn ${filters.category === null ? 'on' : ''}" data-action="cat" data-slug="">${t('allCategories')}</button>
@@ -87,7 +90,32 @@ export function renderExplore(root: HTMLElement): () => void {
     mapCleanup = await drawMap($('#map', results), withCoords);
   }
 
+  // Invitación a activar "Avisos cerca de ti" (una vez, hasta que la active o la cierre).
+  void (async () => {
+    try {
+      if (localStorage.getItem('mtigo.nudgeAlerts') === 'no') return;
+      const a = await myAlertSettings();
+      const perm = await pushPermission();
+      if (!a.enabled || (a.has_location && (perm === 'granted' || perm === 'unavailable'))) return;
+      const host = root.querySelector('#nudge');
+      if (host) mount(host as HTMLElement, html`<div class="nudge"><span aria-hidden="true">🔔</span>
+        <p>${t('nudgeAlerts')}</p>
+        <button class="btn btn-primary btn-sm" data-action="nudge-on">${t('nudgeOn')}</button>
+        <button class="icon-btn" data-action="nudge-off" aria-label="Cerrar">✕</button></div>`);
+    } catch { /* sin conexión: no se muestra */ }
+  })();
+
   onAction(root, {
+    'nudge-on': (btn) => void busy(btn, async () => {
+      if (pushAvailable()) await enablePush().catch(() => false);
+      try { await refreshAlertZone(true); toast(t('alertsPhoneOnToast'), 'ok'); }
+      catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); return; }
+      root.querySelector('#nudge')?.replaceChildren();
+    }),
+    'nudge-off': () => {
+      try { localStorage.setItem('mtigo.nudgeAlerts', 'no'); } catch { /* sin almacenamiento */ }
+      root.querySelector('#nudge')?.replaceChildren();
+    },
     refresh: () => void load(),
     retry: () => void load(),
     cat: (el) => {
