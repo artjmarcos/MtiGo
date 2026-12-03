@@ -223,6 +223,7 @@ export interface PaymentInfo {
   my_role: 'solicitante' | 'colaborador'; amount_clp: number; requester_name: string; collaborator_name: string;
   payment_link: string | null; payment_note: string | null;
   requester_marked_at: string | null; collaborator_confirmed_at: string | null;
+  paid_via?: 'directo' | 'mercadopago' | null;
 }
 export async function requestPayment(requestId: string): Promise<PaymentInfo | null> {
   return (await rpc<PaymentInfo[]>('request_payment', { p_request_id: requestId }))[0] ?? null;

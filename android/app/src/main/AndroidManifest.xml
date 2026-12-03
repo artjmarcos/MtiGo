@@ -28,6 +28,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="io.artjmarcos.mtigo" android:host="login-callback" />
+                <data android:scheme="io.artjmarcos.mtigo" android:host="pago" />
+                <data android:scheme="io.artjmarcos.mtigo" android:host="mp" />
             </intent-filter>
         </activity>
 

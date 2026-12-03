@@ -221,9 +221,13 @@ export async function startStack() {
     req.pipe(r);
   }
 
+  let functionsHandler = null;
   const gateway = http.createServer((req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
     const url = new URL(req.url, 'http://x');
+    if (url.pathname.startsWith('/functions/v1/') && functionsHandler) {
+      return Promise.resolve(functionsHandler(req, res, url)).catch((e) => send(res, 500, { message: e.message }));
+    }
     if (url.pathname.startsWith('/auth/v1')) return proxy(req, res, AUTH_PORT, /^\/auth\/v1/);
     if (url.pathname.startsWith('/rest/v1')) return proxy(req, res, REST_PORT, /^\/rest\/v1/);
     if (url.pathname.startsWith('/storage/v1')) return storage(req, res, url).catch((e) => send(res, 500, { message: e.message }));
@@ -234,6 +238,9 @@ export async function startStack() {
   return {
     url: `http://127.0.0.1:${GATEWAY_PORT}`,
     anonKey: ANON_KEY,
+    cors,
+    /** Simula las Edge Functions de Supabase (para Mercado Pago en E2E). */
+    setFunctions(h) { functionsHandler = h; },
     pool, admin,
     async stop() {
       gateway.close();

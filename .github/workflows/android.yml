@@ -9,11 +9,11 @@ on:
       version_code:
         description: 'versionCode (entero, debe subir en cada envío a Google Play)'
         required: true
-        default: '13'
+        default: '14'
       version_name:
         description: 'versionName visible (ej: 0.1.0)'
         required: true
-        default: '0.10.0'
+        default: '0.11.0'
 
 jobs:
   build:
@@ -72,6 +72,19 @@ jobs:
           fi
           echo "VITE_PUSH_ENABLED=true" >> "$GITHUB_ENV"
           echo "Firebase listo: el APK incluirá notificaciones push."
+
+      - name: Mercado Pago ("Aprobar y pagar", opcional)
+        env:
+          MP_CLIENT_ID: ${{ secrets.MP_CLIENT_ID }}
+          MP_MODE: ${{ vars.MP_MODE || 'test' }}
+        run: |
+          if [ -n "$MP_CLIENT_ID" ]; then
+            echo "VITE_MP_ENABLED=true" >> "$GITHUB_ENV"
+            echo "VITE_MP_MODE=$MP_MODE" >> "$GITHUB_ENV"
+            echo "Mercado Pago activo (modo: $MP_MODE)"
+          else
+            echo "::notice::Sin MP_CLIENT_ID: el APK sale sin 'Aprobar y pagar'."
+          fi
 
       - name: Typecheck, pruebas unitarias y build web
         env:

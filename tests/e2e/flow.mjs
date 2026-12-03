@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { startStack, signJwt } from './stack.mjs';
+import { installFakeMercadoPago } from './fake-mp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SHOTS = path.join(root, 'tests/e2e/screens');
@@ -24,12 +25,16 @@ function check(name, cond, detail = '') {
 }
 
 const stack = await startStack();
+const fakeMp = installFakeMercadoPago(stack, {
+  serviceKey: signJwt({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 2100000000 }),
+  webUrl: `http://127.0.0.1:${APP_PORT}/`,
+});
 let browser; let server;
 try {
   // 1) Compilación de producción apuntando al entorno local.
   execFileSync('npx', ['vite', 'build', '--outDir', 'dist-e2e', '--emptyOutDir'], {
     cwd: root, stdio: 'pipe',
-    env: { ...process.env, VITE_SUPABASE_URL: stack.url, VITE_SUPABASE_ANON_KEY: stack.anonKey, VITE_PUBLIC_WEB_URL: `http://127.0.0.1:${APP_PORT}/`, VITE_SUPPORT_EMAIL: 'soporte@ejemplo.cl', VITE_AUTH_PROVIDERS: 'google' },
+    env: { ...process.env, VITE_SUPABASE_URL: stack.url, VITE_SUPABASE_ANON_KEY: stack.anonKey, VITE_PUBLIC_WEB_URL: `http://127.0.0.1:${APP_PORT}/`, VITE_SUPPORT_EMAIL: 'soporte@ejemplo.cl', VITE_AUTH_PROVIDERS: 'google', VITE_MP_ENABLED: 'true', VITE_MP_MODE: 'test' },
   });
   const dist = path.join(root, 'dist-e2e');
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -78,9 +83,18 @@ try {
   }
   // Centra el elemento antes de tocarlo (como haría una persona): evita tocar la barra inferior fija.
   async function click(p, sel) {
-    await p.page.waitForSelector(sel, { visible: true });
-    await p.page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' }));
-    await p.page.click(sel);
+    // Reintenta si la pantalla se redibujó justo entre buscar y tocar (elemento "desconectado").
+    for (let i = 0; ; i++) {
+      try {
+        await p.page.waitForSelector(sel, { visible: true });
+        await p.page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' }));
+        await p.page.click(sel);
+        return;
+      } catch (e) {
+        if (i >= 3 || !/detached|not clickable|Node is either not visible/i.test(String(e?.message))) throw e;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
   }
   async function confirmDialog(p) { await click(p, '.modal [data-r="ok"]'); await p.page.waitForSelector('.modal', { hidden: true }); }
   async function signup(p, name, email) {
@@ -283,6 +297,40 @@ try {
   await open(A, `#/solicitud/${reqId}`);
   await waitText(A, 'Benja confirmó que recibió tu pago');
   check('"Ya pagué" → "Recibí el pago" con avisos para ambos', true);
+
+  // ---- 7c. "Aprobar y pagar" con Mercado Pago (simulado, modo prueba) ----
+  await stack.admin.query(`update public.requests set status = 'cancelada' where status = 'disponible' and requester_id = (select id from public.profiles where display_name = 'Ana')`);
+  await open(B, '#/perfil');
+  await waitText(B, 'Conectar Mercado Pago');
+  await click(B, '[data-action="mp-on"]');
+  await B.page.waitForFunction(() => location.hash === '#/perfil' && /Mercado Pago conectado/.test(document.body.innerText), { timeout: 20000 });
+  check('B conecta su Mercado Pago (OAuth) y vuelve a su perfil', true);
+  const submitMp = await createRequest(A, '¿Cuánta gente hay en la feria?', 'texto');
+  const reqMp = await submitMp();
+  await open(B, `#/solicitud/${reqMp}`);
+  await click(B, '[data-action="accept"]');
+  await B.page.waitForSelector('#ev-text');
+  await B.page.type('#ev-text', 'Está tranquila, unas 20 personas.');
+  await B.page.click('[data-action="submit"]');
+  await waitText(B, 'Esperando revisión');
+  await open(A, `#/solicitud/${reqMp}`);
+  await waitText(A, 'Aprobar y pagar $1.500');
+  await waitText(A, 'Modo prueba');
+  await shot(A, '07c-aprobar-y-pagar');
+  await click(A, '[data-action="pay-mp"]');
+  await A.page.waitForFunction((id) => location.hash === `#/solicitud/${id}`, { timeout: 20000 }, reqMp);
+  await waitText(A, 'Pagado con Mercado Pago', 20000);
+  await shot(A, '07d-pagado-mp');
+  const [mpRow] = (await stack.admin.query(`select status, amount_clp, fee_clp from public.mp_payments where request_id = $1 and status = 'aprobado'`, [reqMp])).rows;
+  const [rqMp] = (await stack.admin.query(`select status from public.requests where id = $1`, [reqMp])).rows;
+  const pref = fakeMp.log.preferences.at(-1);
+  check('A paga en Mercado Pago y la solicitud se aprueba sola', rqMp.status === 'aprobada' && mpRow?.amount_clp === 1500, JSON.stringify({ rqMp, mpRow }));
+  check('Comisión de MtiGo! (10%) va en marketplace_fee; el dinero va al colaborador', pref.marketplace_fee === 150 && mpRow.fee_clp === 150);
+  await open(B, `#/solicitud/${reqMp}`);
+  await waitText(B, 'Ana te pagó $1.500');
+  const payId = [...fakeMp.payments.keys()].at(-1);
+  const wh = await fetch(`${stack.url}/functions/v1/mp-webhook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'payment', data: { id: payId }, user_id: fakeMp.SELLER_ID }) }).then((r) => r.json());
+  check('Aviso repetido de Mercado Pago no paga dos veces', wh.r === 'ya_pagado', wh.r);
 
   // ---- 8. Historial para ambos ----
   for (const p of [A, B]) {

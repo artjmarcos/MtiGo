@@ -69,6 +69,7 @@ begin
   if collaborator is null then perform public._err('NO_PAYMENT'); end if;
 end $$;
 
+drop function if exists public.request_payment(uuid);
 create or replace function public.request_payment(p_request_id uuid)
 returns table (
   my_role text, amount_clp integer, requester_name text, collaborator_name text,
