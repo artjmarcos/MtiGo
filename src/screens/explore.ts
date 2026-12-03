@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { html, mount, $, onAction, raw, busy } from '../lib/dom';
-import { emptyState, errorState, paymentsNotice, spinner, toast } from '../lib/ui';
+import { emptyState, errorState, histNav, paymentsNotice, spinner, toast } from '../lib/ui';
 import { enablePush, pushAvailable, pushPermission } from '../lib/push';
 import { refreshAlertZone } from '../lib/alerts';
 import { listAvailable, expireOverdue, myAlertSettings, type ListedRequest } from '../lib/api';
@@ -31,16 +31,12 @@ export function renderExplore(root: HTMLElement): () => void {
   let searchTimer: number | undefined;
 
   mount(root, html`
-    <header class="topbar"><h1>${t('exploreTitle')} ${cityName(city)}</h1><div class="spacer"></div>
+    <header class="topbar">${histNav()}<h1>${t('exploreTitle')} ${cityName(city)}</h1><div class="spacer"></div>
       <button class="icon-btn" data-action="refresh" aria-label="${t('refresh')}">⟳</button></header>
     <div class="content">
       ${paymentsNotice({ dismissible: true })}
       <div id="nudge"></div>
       <input class="input search" id="q" type="search" placeholder="${t('search')}" value="${filters.search}" aria-label="${t('search')}" />
-      <div class="chips" role="group" aria-label="Categorías">
-        <button class="chip-btn ${filters.category === null ? 'on' : ''}" data-action="cat" data-slug="">${t('allCategories')}</button>
-        ${state.categories.map((c) => html`<button class="chip-btn ${filters.category === c.slug ? 'on' : ''}" data-action="cat" data-slug="${c.slug}">${c.icon} ${c.name_es}</button>`)}
-      </div>
       <div class="row gap wrap">
         <select class="input input-sm" id="reward" aria-label="Recompensa mínima">
           <option value="">${t('anyReward')}</option>
@@ -118,11 +114,6 @@ export function renderExplore(root: HTMLElement): () => void {
     },
     refresh: () => void load(),
     retry: () => void load(),
-    cat: (el) => {
-      filters.category = el.dataset.slug || null;
-      root.querySelectorAll('[data-action="cat"]').forEach((b) => b.classList.toggle('on', b === el));
-      void load();
-    },
     view: (el) => {
       filters.view = el.dataset.v === 'map' ? 'map' : 'list';
       root.querySelectorAll('[data-action="view"]').forEach((b) => b.classList.toggle('on', b === el));

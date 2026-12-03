@@ -1,3 +1,4 @@
+import { currentIndex } from './history';
 // Enrutador por hash (funciona igual en Android/Capacitor y en GitHub Pages).
 export interface Route { name: string; params: Record<string, string> }
 
@@ -32,7 +33,7 @@ export function parseRoute(hash: string): Route {
 export function go(path: string, replace = false): void {
   const hash = `#${path}`;
   if (replace || location.hash === hash) {
-    if (replace) history.replaceState(null, '', hash);
+    if (replace) history.replaceState({ mtigoIdx: currentIndex() }, '', hash);
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   } else {
     location.hash = hash; // dispara hashchange por sí solo
