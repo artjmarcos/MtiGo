@@ -9,6 +9,8 @@ export const config = {
   supportEmail: (import.meta.env.VITE_SUPPORT_EMAIL ?? '').trim(),
   /** Proveedores de ingreso social ya configurados en Supabase, ej: "google,facebook". */
   authProviders: (import.meta.env.VITE_AUTH_PROVIDERS ?? '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean),
+  /** Notificaciones push (Firebase). Solo se activa si la compilación incluyó google-services.json. */
+  pushEnabled: (import.meta.env.VITE_PUSH_ENABLED ?? '').trim() === 'true',
   defaultCity: 'villarrica',
   defaultCenter: { lat: -39.2826, lng: -72.2272 },
   appVersion: __APP_VERSION__,

@@ -38,6 +38,9 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_mtigo" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/mtigo_green" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="mtigo_avisos" />
     </application>
 
     <!-- Permisos (justificación en docs/PLAY_CONSOLE.md) -->
@@ -48,6 +51,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Cámara en vivo dentro de la app para tomar fotos de evidencia (no se permite usar la galería) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Android 13+: mostrar notificaciones (avisos de solicitudes cerca y novedades). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 </manifest>

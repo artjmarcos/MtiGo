@@ -9,3 +9,4 @@ android/app/release/
 /tmp/
 dist-e2e/
 tests/e2e/screens/
+android/app/google-services.json

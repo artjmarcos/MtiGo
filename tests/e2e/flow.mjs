@@ -9,7 +9,7 @@ import { readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { startStack } from './stack.mjs';
+import { startStack, signJwt } from './stack.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SHOTS = path.join(root, 'tests/e2e/screens');
@@ -76,7 +76,12 @@ try {
   async function waitText(p, s, timeout = 15000) {
     await p.page.waitForFunction((x) => document.body.innerText.includes(x), { timeout }, s);
   }
-  async function click(p, sel) { await p.page.waitForSelector(sel, { visible: true }); await p.page.click(sel); }
+  // Centra el elemento antes de tocarlo (como haría una persona): evita tocar la barra inferior fija.
+  async function click(p, sel) {
+    await p.page.waitForSelector(sel, { visible: true });
+    await p.page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' }));
+    await p.page.click(sel);
+  }
   async function confirmDialog(p) { await click(p, '.modal [data-r="ok"]'); await p.page.waitForSelector('.modal', { hidden: true }); }
   async function signup(p, name, email) {
     await p.page.goto(APP, { waitUntil: 'networkidle0' });
@@ -388,6 +393,53 @@ try {
   await B.page.waitForFunction(() => /· \d{3} m/.test(document.body.innerText), { timeout: 15000 });
   const distM = await B.page.evaluate(() => /· (\d{3}) m/.exec(document.body.innerText)[1]);
   check('"Cerca de mí" calcula la distancia real', Number(distM) >= 330 && Number(distM) <= 370, `${distM} m`);
+
+  // ---- Avisos cerca de ti (como Uber) + envío push ----
+  await open(B, '#/explorar');
+  await waitText(B, '¿Te avisamos cuando alguien pida algo cerca de ti?');
+  check('Explorar invita a activar avisos cercanos', true);
+  await open(B, '#/perfil');
+  await waitText(B, 'Avisos cerca de ti');
+  await click(B, '[data-action="zone"]');
+  await waitText(B, 'Zona guardada');
+  const [zb] = (await stack.admin.query(`select pp.alert_lat::text lat, pp.alert_lng::text lng from public.profile_private pp join public.profiles p on p.id = pp.user_id where p.display_name = 'Benja'`)).rows;
+  check('La zona de B se guarda aproximada (~100 m)', zb.lat === '-39.2830' && zb.lng === '-72.2270', JSON.stringify(zb));
+  await waitText(B, 'Tu zona se actualiza sola');
+  await click(B, '[data-action="radius"][data-m="1000"]');
+  await waitText(B, 'Te avisaremos hasta 1 km');
+  await shot(B, '15-avisos-cerca');
+  const bId = (await stack.admin.query(`select id from public.profiles where display_name = 'Benja'`)).rows[0].id;
+  const fakeToken = 'e2e-fcm-token-benja-' + 'k'.repeat(40);
+  await stack.admin.query(`insert into public.push_devices (token, user_id) values ($1, $2) on conflict do nothing`, [fakeToken, bId]);
+  const submit6 = await createRequest(A, '¿Hay mesas en el café de la costanera?', 'texto');
+  await click(A, '[data-action="loc"]');
+  await waitText(A, 'Ubicación agregada');
+  const req6 = await submit6();
+  const [n6] = (await stack.admin.query(`select title, push_state from public.notifications where user_id = $1 and request_id = $2`, [bId, req6])).rows;
+  check('B recibe "📍 A … m de ti" al publicarse cerca', !!n6 && /^📍 A \d+ m de ti · \$1\.500$/.test(n6.title), n6?.title);
+  await open(B, '#/avisos');
+  await waitText(B, 'm de ti · $1.500');
+  check('El aviso cercano aparece en la campana de la app', true);
+  // Envío push real contra la API (PostgREST) con Firebase simulado.
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { runPush } = await import('../../supabase/functions/push-send/push.ts');
+  const fcmSent = [];
+  const realFetch = globalThis.fetch;
+  const fakeFetch = async (url, init) => {
+    if (url === 'https://oauth.e2e/token') return new Response(JSON.stringify({ access_token: 'ya29.e2e' }));
+    if (String(url).startsWith('https://fcm.googleapis.com/')) { fcmSent.push(JSON.parse(init.body).message); return new Response('{"name":"ok"}'); }
+    return realFetch(url, init);
+  };
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pushResult = await runPush({
+    supabaseUrl: stack.url, serviceKey: signJwt({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 2100000000 }),
+    serviceAccount: { project_id: 'mtigo-e2e', client_email: 'push@e2e', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), token_uri: 'https://oauth.e2e/token' },
+    fetch: fakeFetch,
+  });
+  const toB = fcmSent.find((m) => m.token === fakeToken && m.data.request_id === req6);
+  check('Push enviado al celular de B (Firebase) y abre la solicitud', !!toB && toB.data.url === `#/solicitud/${req6}` && toB.notification.title === n6.title, JSON.stringify(pushResult));
+  const [st6] = (await stack.admin.query(`select push_state from public.notifications where user_id = $1 and request_id = $2`, [bId, req6])).rows;
+  check('La notificación queda marcada como enviada', st6.push_state === 'enviada', st6.push_state);
 
   // ---- Eliminación de cuenta ----
   await open(C, `#/perfil`);

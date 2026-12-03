@@ -17,6 +17,10 @@ const config: CapacitorConfig = {
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },
+    PushNotifications: {
+      // Con la app abierta se muestra un aviso dentro de la app (no la notificación del sistema).
+      presentationOptions: [],
+    },
   },
 };
 

@@ -84,12 +84,13 @@ Datos recopilados (todos: **recopilados, no compartidos, necesarios para la func
 | Información personal → Nombre | Funcionalidad de la app, gestión de la cuenta |
 | Información personal → Correo electrónico | Gestión de la cuenta |
 | Información personal → Teléfono | **Opcional**. Gestión de la cuenta (privado) |
-| Ubicación → Ubicación precisa y aproximada | **Opcional**. Funcionalidad de la app (solo cuando el usuario toca "Usar mi ubicación" o "Cerca de mí") |
+| Ubicación → Ubicación precisa y aproximada | **Opcional**. Funcionalidad de la app: "Usar mi ubicación", "Cerca de mí" y "Avisos cerca de ti" (zona aproximada redondeada a ~100 m, guardada solo si el usuario activa los avisos; se puede borrar) |
+| Identificadores de dispositivo u otros → ID de dispositivo | **Opcional**. Token de Firebase Cloud Messaging para enviar notificaciones push (solo si el usuario las activa) |
 | Fotos y videos → Fotos | Funcionalidad de la app (evidencias) |
 | Mensajes → Otros mensajes en la app | Funcionalidad de la app (chat solicitante–colaborador) |
 | Contenido de la app → Otro contenido generado por el usuario | Funcionalidad de la app, seguridad y moderación (solicitudes, respuestas, reportes) |
 
-No hay publicidad, analítica, identificadores de dispositivo ni datos financieros.
+No hay publicidad, analítica ni datos financieros. El único identificador de dispositivo es el token de notificaciones (opcional).
 
 ## Permisos declarados
 
@@ -97,7 +98,8 @@ No hay publicidad, analítica, identificadores de dispositivo ni datos financier
 |---|---|
 | `INTERNET` | Conexión con el servidor de MtiGo! |
 | `CAMERA` | Tomar fotos de evidencia en el momento, dentro de la app. No se permite usar fotos de la galería, para que la información sea actual. |
-| `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | Solo en primer plano, cuando el usuario toca "Usar mi ubicación" (agregar el lugar a una solicitud) o "Cerca de mí" (ver solicitudes cercanas). Nunca en segundo plano. |
+| `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | Solo en primer plano: "Usar mi ubicación", "Cerca de mí" y, con "Avisos cerca de ti" activado, actualizar la zona aproximada al abrir la app. Nunca en segundo plano. |
+| `POST_NOTIFICATIONS` | Avisar de solicitudes cercanas y de novedades de las propias solicitudes (aceptada, evidencia entregada, aprobada). El usuario lo activa desde la app. |
 
 La cámara solo se usa mientras la persona está tomando una foto de evidencia. No se piden permisos de almacenamiento ni de galería.
 

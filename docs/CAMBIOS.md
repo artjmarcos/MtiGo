@@ -41,3 +41,10 @@
 - Tema, tipo de respuesta y vencimiento quedan en "Más opciones" con valores por defecto (2 h, foto + texto).
 - Se quitaron las confirmaciones de Publicar, Aceptar ("Lo hago yo") y Enviar evidencia. Aprobar sigue pidiendo confirmación porque es definitivo.
 - Al aceptar, la pantalla baja directo a "Tomar foto". El historial queda plegado.
+
+## 0.9.0 — Avisos cerca de ti (como Uber)
+- Avisos de solicitudes nuevas según tu zona y distancia (1–20 km), con "📍 A 400 m de ti · $500".
+- Notificaciones push al celular (Firebase) para todos los avisos: cercanas, aceptada, evidencia, aprobada…
+- Perfil: sección "Avisos cerca de ti" (activar, distancia, zona, notificaciones del celular). Explorar invita a activarlos.
+- Zona aproximada (~100 m), solo con la app abierta; se puede olvidar. Token se borra al cerrar sesión.
+- Requiere `ACTUALIZAR_3.sql` y la configuración de docs/NOTIFICACIONES.md.

@@ -1,0 +1,7 @@
+# Configuración mínima para desplegar funciones con la CLI de Supabase.
+project_id = "mtigo"
+
+[functions.push-send]
+# La llama la propia base de datos (pg_net / pg_cron) sin sesión de usuario.
+# Es segura sin JWT: solo envía lo que ya está en la cola del servidor.
+verify_jwt = false

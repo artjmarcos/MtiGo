@@ -9,11 +9,11 @@ on:
       version_code:
         description: 'versionCode (entero, debe subir en cada envío a Google Play)'
         required: true
-        default: '9'
+        default: '10'
       version_name:
         description: 'versionName visible (ej: 0.1.0)'
         required: true
-        default: '0.8.0'
+        default: '0.9.0'
 
 jobs:
   build:
@@ -56,6 +56,22 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v (Settings > Secrets and variables > Actions)"; missing=1; fi
           done
           exit $missing
+
+      - name: Firebase (notificaciones push, opcional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::notice::Sin GOOGLE_SERVICES_JSON: el APK sale sin notificaciones push (los avisos siguen en la campana de la app)."
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          if ! node -e "const j=require('./android/app/google-services.json'); const ok=(j.client||[]).some(c=>c.client_info?.android_client_info?.package_name==='io.artjmarcos.mtigo'); process.exit(ok?0:1)"; then
+            echo "::error::GOOGLE_SERVICES_JSON no es válido o no es de la app io.artjmarcos.mtigo. Pega el contenido completo de google-services.json."
+            exit 1
+          fi
+          echo "VITE_PUSH_ENABLED=true" >> "$GITHUB_ENV"
+          echo "Firebase listo: el APK incluirá notificaciones push."
 
       - name: Typecheck, pruebas unitarias y build web
         env:
