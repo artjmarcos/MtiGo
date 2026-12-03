@@ -60,3 +60,9 @@
 - "Ya pagué" (solicitante) y "Recibí el pago" (colaborador), con avisos y celebración.
 - Reputación de pago del solicitante visible para colaboradores (pagos confirmados / sin confirmar tras 48 h).
 - MtiGo! no cobra ni mueve dinero. Requiere ACTUALIZAR_4.sql.
+
+## 0.11.0 — "Aprobar y pagar" con Mercado Pago (modo prueba)
+- Perfil: "Conectar Mercado Pago" (OAuth) para recibir pagos.
+- Solicitud: "✅ Aprobar y pagar $X" → Checkout Pro a nombre del colaborador, con comisión de MtiGo! (marketplace_fee 10%).
+- La solicitud se aprueba sola cuando Mercado Pago confirma el pago (webhook + regreso verificados contra la API).
+- Sin Mercado Pago conectado sigue el pago directo. Requiere ACTUALIZAR_5.sql y docs/MERCADOPAGO.md.

@@ -9,6 +9,7 @@ import { go } from '../lib/router';
 import { config } from '../config';
 import { RADIUS_OPTIONS, forgetZoneTimestamp, refreshAlertZone } from '../lib/alerts';
 import { enablePush, forgetThisDevice, pushPermission } from '../lib/push';
+import { connectMp, disconnectMp, mpAvailable, mpStatus } from '../lib/mercadopago';
 import { state, userId, cityName } from '../state';
 
 export function renderProfile(root: HTMLElement): void {
@@ -20,7 +21,8 @@ export function renderProfile(root: HTMLElement): void {
       const me = userId();
       const { profile, phone } = await api.getMyProfile(me);
       state.profile = profile; state.phone = phone;
-      const [blocks, alerts, perm, payInfo] = await Promise.all([api.myBlocks(), api.myAlertSettings(), pushPermission(), api.myPaymentInfo()]);
+      const [blocks, alerts, perm, payInfo, mp] = await Promise.all([api.myBlocks(), api.myAlertSettings(), pushPermission(), api.myPaymentInfo(),
+        mpAvailable() ? mpStatus().catch(() => null) : Promise.resolve(null)]);
       const email = state.session?.user.email ?? '';
       mount(body, html`
         <section class="card">
@@ -55,6 +57,15 @@ export function renderProfile(root: HTMLElement): void {
         </section>
         <section class="card stack" id="payinfo">
           <h3>💸 ${t('payInfoTitle')}</h3>
+          ${mp ? html`<div class="mp-box stack">
+            <b>💳 ${t('mpTitle')}</b>
+            ${mp.connected
+              ? html`<p class="ok-text">✅ ${t('mpConnected')}${config.mpMode === 'test' ? html` <span class="muted small">${t('mpTestMode')}</span>` : ''}</p>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="mp-off">${t('mpDisconnect')}</button>`
+              : html`<p class="small">${t('mpConnectIntro')}</p>
+                <button type="button" class="btn btn-primary block" data-action="mp-on">💳 ${t('mpConnect')}</button>`}
+          </div>
+          <p class="label">${t('mpOtherWay')}</p>` : ''}
           <p class="muted small">${t('payInfoIntro')}</p>
           <label class="label" for="paylink">${t('payLinkLabel')}</label>
           <input class="input" id="paylink" type="url" inputmode="url" maxlength="300" placeholder="${t('payLinkPh')}" value="${payInfo.payment_link ?? ''}" />
@@ -121,6 +132,13 @@ export function renderProfile(root: HTMLElement): void {
   let currentRadius = 3000;
   onAction(body, {
     retry: () => void load(),
+    'mp-on': (btn) => void busy(btn, async () => {
+      try { await connectMp(); } catch (e) { toast(friendlyError(e), 'error'); }
+    }),
+    'mp-off': (btn) => void busy(btn, async () => {
+      if (!(await confirmAction(t('mpDisconnect'), t('mpDisconnectConfirm'), true))) return;
+      try { await disconnectMp(); toast(t('mpDisconnected'), 'ok'); await load(); } catch (e) { toast(friendlyError(e), 'error'); }
+    }),
     'pay-save': (btn) => void busy(btn, async () => {
       try {
         await api.updatePaymentInfo(inputValue('#paylink', body).trim(), inputValue('#paynote', body).trim());

@@ -339,3 +339,4 @@ details.more[open] > .stack { margin-top: 10px; }
 .histnav { display: flex; gap: 4px; margin-right: 6px; flex-shrink: 0; }
 .histnav .icon-btn { font-size: 1.25rem; }
 .histnav .icon-btn:disabled { opacity: .3; cursor: default; }
+.mp-box { border: 2px solid #B3E5FC; background: #E1F5FE; border-radius: 14px; padding: 12px; }

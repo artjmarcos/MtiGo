@@ -6,6 +6,8 @@ import { friendlyError } from '../lib/errors';
 import { capturePhoto, syncServerTime } from '../lib/camera';
 import { mapsLink } from '../lib/geo';
 import { openExternal, safeHttpsHost } from '../lib/external';
+import { canPayWithMp, payWithMp } from '../lib/mercadopago';
+import { config } from '../config';
 import { createMap, pinIcon, type MtigoMap } from '../lib/map';
 import { EVIDENCE_LABEL, STATUS_LABEL, effectiveStatus, formatClp, formatDateTime, relativeTime, timeRemaining } from '../lib/format';
 import { LIMITS, evidencePath, validateEvidence } from '../lib/validation';
@@ -46,6 +48,8 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
   }
 
   let currentPay: api.PaymentInfo | null = null;
+  let canPayMp = false;
+  let pollUntil = 0;
   async function load(): Promise<void> {
     try {
       req = await api.getRequest(id);
@@ -73,6 +77,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
         api.getProfileName(r.requester_id),
         relevantAssignment ? api.getProfileName(relevantAssignment.collaborator_id) : Promise.resolve(''),
       ]);
+      canPayMp = isRequester && r.status === 'evidencia_entregada' && r.reward_clp > 0 ? await canPayWithMp(id) : false;
       const [pay, rep] = await Promise.all([
         r.status === 'aprobada' && r.reward_clp > 0 && isParticipant ? api.requestPayment(id).catch(() => null) : Promise.resolve(null),
         r.reward_clp > 0 && !isRequester ? api.paymentReputation(r.requester_id).catch(() => null) : Promise.resolve(null),
@@ -91,7 +96,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
           <h2 class="card-title big">${r.title}</h2>
           <p>${textToHtml(r.description)}</p>
           <dl class="facts">
-            <dt>${t('reward')}</dt><dd>${r.reward_clp === 0 ? html`<b class="reward reward-free">💚 Gratis</b> <span class="muted small">(solicitud solidaria)</span>` : html`<b class="reward">${formatClp(r.reward_clp)} CLP</b> <span class="muted small">(${t('referential')})</span>`}</dd>
+            <dt>${t('reward')}</dt><dd>${r.reward_clp === 0 ? html`<b class="reward reward-free">💚 Gratis</b> <span class="muted small">(solicitud solidaria)</span>` : html`<b class="reward">${formatClp(r.reward_clp)} CLP</b>${config.mpEnabled ? '' : html` <span class="muted small">(${t('referential')})</span>`}`}</dd>
             <dt>${t('address')}</dt><dd>${r.address}, ${cityName(r.city_slug)}
               ${r.lat !== null && r.lng !== null ? html` · <a href="${mapsLink(Number(r.lat), Number(r.lng))}" target="_blank" rel="noopener">Ver en mapa</a>` : ''}
               ${r.radius_m ? html`<br><span class="muted small">Radio: ${r.radius_m} m</span>` : ''}</dd>
@@ -101,7 +106,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
             ${relevantAssignment ? html`<dt>${t('collaborator')}</dt><dd>${relevantAssignment.collaborator_id === me ? 'Tú' : collaboratorName}</dd>` : ''}
           </dl>
         </article>
-        ${pay ? paymentView(pay) : paymentsNotice()}
+        ${pay ? paymentView(pay) : canPayMp ? '' : paymentsNotice()}
         <div id="actions">${actions(r, status, isRequester, myAssignment, activeAssignment)}</div>
         ${evidenceView(submission, files, urls)}
         ${relevantAssignment && isParticipant ? messagesView(messages, relevantAssignment, r) : ''}
@@ -120,6 +125,14 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
 
   function paymentView(p: api.PaymentInfo): Raw {
     const amount = formatClp(p.amount_clp);
+    if (p.paid_via === 'mercadopago') {
+      return html`<section class="card stack pay-card" id="pay">
+        <h3>💳 ${t('paidWithMp')}</h3>
+        <p class="ok-text">${p.my_role === 'solicitante'
+          ? `✅ ${t('youPaid')} ${amount} ${t('payTo')} ${p.collaborator_name}.`
+          : `✅ ${p.requester_name} ${t('paidYou')} ${amount}. ${t('paidYouWhere')}`}</p>
+      </section>`;
+    }
     const host = p.payment_link ? safeHttpsHost(p.payment_link) : null;
     if (p.my_role === 'solicitante') {
       return html`<section class="card stack pay-card" id="pay">
@@ -153,7 +166,13 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
       const out: Raw[] = [];
       if (status === 'disponible') out.push(html`<p class="muted">Esperando que un colaborador acepte.</p>`);
       if (status === 'aceptada' || status === 'en_proceso') out.push(html`<p class="notice notice-teal">${t('waitingEvidence')}</p>`);
-      if (status === 'evidencia_entregada') out.push(html`<div class="row gap">
+      if (status === 'evidencia_entregada' && canPayMp) out.push(html`<div class="stack">
+          <button class="btn btn-primary btn-lg block" data-action="pay-mp">✅ ${t('approveAndPay')} ${formatClp(r.reward_clp)}</button>
+          <p class="muted small center">💳 ${t('approveAndPayHint')}${config.mpMode === 'test' ? html` <b>${t('mpTestMode')}</b>` : ''}</p>
+          <div class="row gap">
+            <button class="btn btn-ghost grow" data-action="approve">${t('approveNoApp')}</button>
+            <button class="btn btn-danger grow" data-action="reject">✖ ${t('reject')}</button></div></div>`);
+      else if (status === 'evidencia_entregada') out.push(html`<div class="row gap">
           <button class="btn btn-primary btn-lg grow" data-action="approve">✅ ${t('approve')}</button>
           <button class="btn btn-danger btn-lg grow" data-action="reject">✖ ${t('reject')}</button></div>`);
       if (['disponible', 'aceptada', 'en_proceso'].includes(status)) out.push(html`<button class="btn btn-ghost" data-action="cancel">${t('cancelRequest')}</button>`);
@@ -314,6 +333,12 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
   onAction(body, {
     retry: () => void load(),
     camera: () => void takePhoto(),
+    'pay-mp': (btn) => void busy(btn, async () => {
+      try {
+        pollUntil = Date.now() + 3 * 60_000;
+        await payWithMp(id);
+      } catch (e) { toast(friendlyError(e), 'error'); void load(); }
+    }),
     'pay-open': () => { if (currentPay?.payment_link) void openExternal(currentPay.payment_link); },
     'pay-sent': async (btn) => {
       if (!(await confirmAction(t('payIPaid'), t('payIPaidConfirm')))) return;
@@ -402,5 +427,11 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
     if (document.visibilityState === 'visible' && !typing && !document.querySelector('.modal') && !photos.some((p) => p.status === 'uploading')) void load();
   }, 30000);
-  return () => { disposed = true; reqMap?.destroy(); window.clearInterval(msgTimer); window.clearInterval(stateTimer); photos.forEach((p) => p.url.startsWith('blob:') && URL.revokeObjectURL(p.url)); };
+  // Mientras se paga en Mercado Pago, revisa seguido si ya quedó pagada.
+  const payTimer = window.setInterval(() => {
+    if (Date.now() < pollUntil && document.visibilityState === 'visible' && !document.querySelector('.modal')) {
+      void load().then(() => { if (req?.status === 'aprobada') { pollUntil = 0; celebrate(); } });
+    }
+  }, 4000);
+  return () => { disposed = true; window.clearInterval(payTimer); reqMap?.destroy(); window.clearInterval(msgTimer); window.clearInterval(stateTimer); photos.forEach((p) => p.url.startsWith('blob:') && URL.revokeObjectURL(p.url)); };
 }

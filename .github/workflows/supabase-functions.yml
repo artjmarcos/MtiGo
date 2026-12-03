@@ -1,4 +1,4 @@
-name: Supabase — función de notificaciones push
+name: Supabase — funciones (push y Mercado Pago)
 
 # Instala (o actualiza) la función "push-send" en Supabase y le entrega la
 # cuenta de servicio de Firebase. Se ejecuta a mano desde Actions, o sola
@@ -31,14 +31,14 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
         run: |
           missing=0
-          for v in SUPABASE_ACCESS_TOKEN FIREBASE_SERVICE_ACCOUNT VITE_SUPABASE_URL; do
+          for v in SUPABASE_ACCESS_TOKEN VITE_SUPABASE_URL; do
             if [ -z "${!v}" ]; then echo "::warning::Falta el secreto $v (ver docs/NOTIFICACIONES.md)"; missing=1; fi
           done
           if [ "$missing" = 1 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           ref=$(echo "$VITE_SUPABASE_URL" | sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#')
           if ! echo "$ref" | grep -Eq '^[a-z0-9]{20}$'; then echo "::error::VITE_SUPABASE_URL no tiene la forma https://xxxx.supabase.co"; exit 1; fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          if ! printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.type==='service_account'&&j.private_key&&j.client_email&&j.project_id?0:1)})"; then
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && ! printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);process.exit(j.type==='service_account'&&j.private_key&&j.client_email&&j.project_id?0:1)})"; then
             echo "::error::FIREBASE_SERVICE_ACCOUNT no es el JSON de una cuenta de servicio. Pega el archivo .json completo."
             exit 1
           fi
@@ -52,21 +52,40 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         run: npm install -g supabase@latest && supabase --version
 
-      - name: Guardar secreto de Firebase en Supabase
+      - name: Guardar secretos en Supabase (Firebase y Mercado Pago)
         if: steps.check.outputs.skip != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MP_CLIENT_ID: ${{ secrets.MP_CLIENT_ID }}
+          MP_CLIENT_SECRET: ${{ secrets.MP_CLIENT_SECRET }}
+          MP_MODE: ${{ vars.MP_MODE || 'test' }}
+          MP_FEE_PERCENT: ${{ vars.MP_FEE_PERCENT || '10' }}
         run: |
-          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | tr -d '\n')" > "$RUNNER_TEMP/push.env"
-          supabase secrets set --env-file "$RUNNER_TEMP/push.env" --project-ref "${{ steps.check.outputs.ref }}" --yes
+          : > "$RUNNER_TEMP/push.env"
+          [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | tr -d '\n')" >> "$RUNNER_TEMP/push.env"
+          if [ -n "$MP_CLIENT_ID" ] && [ -n "$MP_CLIENT_SECRET" ]; then
+            printf 'MP_CLIENT_ID=%s\nMP_CLIENT_SECRET=%s\nMP_MODE=%s\nMP_FEE_PERCENT=%s\n' "$MP_CLIENT_ID" "$MP_CLIENT_SECRET" "$MP_MODE" "$MP_FEE_PERCENT" >> "$RUNNER_TEMP/push.env"
+          else
+            echo "::notice::Sin MP_CLIENT_ID / MP_CLIENT_SECRET: Mercado Pago queda desactivado."
+          fi
+          if [ -s "$RUNNER_TEMP/push.env" ]; then
+            supabase secrets set --env-file "$RUNNER_TEMP/push.env" --project-ref "${{ steps.check.outputs.ref }}" --yes
+          fi
           rm -f "$RUNNER_TEMP/push.env"
 
-      - name: Instalar la función push-send
+      - name: Instalar las funciones
         if: steps.check.outputs.skip != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy push-send --no-verify-jwt --project-ref "${{ steps.check.outputs.ref }}" --use-api --yes
+        run: |
+          ref="${{ steps.check.outputs.ref }}"
+          for fn in push-send mp-oauth mp-webhook mp-return; do
+            supabase functions deploy "$fn" --no-verify-jwt --project-ref "$ref" --use-api --yes
+          done
+          for fn in mp-link mp-checkout; do
+            supabase functions deploy "$fn" --project-ref "$ref" --use-api --yes
+          done
 
       - name: Probar la función
         if: steps.check.outputs.skip != 'true'

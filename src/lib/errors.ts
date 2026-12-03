@@ -39,6 +39,11 @@ const MESSAGES: Record<string, string> = {
   INVALID_MESSAGE: 'El mensaje no puede estar vacío.',
   INVALID_TARGET: 'No se puede reportar o bloquear este elemento.',
   INVALID_DECISION: 'Decisión no válida.',
+  MP_NOT_CONNECTED: 'Esta persona aún no conectó Mercado Pago. Puedes aprobar y pagarle directo.',
+  MP_UNAVAILABLE: 'Mercado Pago no respondió. Intenta de nuevo en un momento.',
+  MP_NOT_CONFIGURED: 'Los pagos con Mercado Pago aún no están activados.',
+  ALREADY_PAID: 'Esta solicitud ya fue pagada: no se puede rechazar.',
+  AUTH_REQUIRED: 'Tu sesión expiró. Ingresa nuevamente.',
 };
 
 export function errorCode(err: unknown): string | null {

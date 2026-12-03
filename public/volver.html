@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Volver a MtiGo!</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #FFF8F0; color: #263238; display: grid; place-items: center; min-height: 100vh; text-align: center; }
+  main { padding: 24px; max-width: 360px; }
+  .big { font-size: 56px; margin: 0; }
+  h1 { font-size: 1.4rem; margin: 12px 0 6px; }
+  p { color: #546E7A; }
+  a.btn { display: block; margin: 16px 0 8px; padding: 14px 18px; border-radius: 14px; background: #4CAF50; color: #fff; font-weight: 700; text-decoration: none; font-size: 1.05rem; }
+  a.alt { color: #00796B; font-size: .95rem; }
+</style>
+</head>
+<body>
+<main>
+  <p class="big" id="icon">💚</p>
+  <h1 id="title">Volviendo a MtiGo!…</h1>
+  <p id="msg"></p>
+  <a class="btn" id="app" href="#">Volver a la app</a>
+  <a class="alt" id="web" href="./">Abrir la versión web</a>
+</main>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var t = q.get('t'), ok = q.get('ok') === '1', r = q.get('r') || '';
+    var uuid = /^[0-9a-f-]{36}$/i.test(r) ? r : '';
+    var deep, web;
+    if (t === 'pago') {
+      document.getElementById('icon').textContent = ok ? '🎉' : '💳';
+      document.getElementById('title').textContent = ok ? '¡Pago realizado!' : 'Pago no completado';
+      document.getElementById('msg').textContent = ok ? 'La solicitud quedó aprobada y pagada.' : 'No se cobró nada. Puedes intentarlo de nuevo desde la solicitud.';
+      deep = 'io.artjmarcos.mtigo://pago?r=' + uuid + '&ok=' + (ok ? 1 : 0);
+      web = './#/solicitud/' + uuid;
+    } else {
+      document.getElementById('icon').textContent = ok ? '✅' : '⚠️';
+      document.getElementById('title').textContent = ok ? '¡Mercado Pago conectado!' : 'No se pudo conectar';
+      document.getElementById('msg').textContent = ok ? 'Ya puedes recibir pagos por tus ayudas.' : 'Inténtalo otra vez desde tu perfil en MtiGo!.';
+      deep = 'io.artjmarcos.mtigo://mp?ok=' + (ok ? 1 : 0);
+      web = './#/perfil';
+    }
+    document.getElementById('app').href = deep;
+    document.getElementById('web').href = web;
+    if (q.get('app') === '0') { location.replace(web); return; }
+    setTimeout(function () { location.href = deep; }, 300);
+  })();
+</script>
+</body>
+</html>

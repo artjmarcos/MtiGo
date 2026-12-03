@@ -1,3 +1,4 @@
+import { handleMpReturn } from './lib/mercadopago';
 import { trackNavigation, canGoBack, canGoForward } from './lib/history';
 import { initPush } from './lib/push';
 import { refreshAlertZone } from './lib/alerts';
@@ -179,6 +180,7 @@ async function start(): Promise<void> {
     App.addListener('resume', () => { void refreshBadges(); void refreshAlertZone(); });
     // Vuelta desde Google/Facebook (io.artjmarcos.mtigo://login-callback).
     App.addListener('appUrlOpen', ({ url }) => {
+      if (handleMpReturn(url)) return;
       void handleCallbackUrl(url).then((err) => { if (err) toast(`No se pudo ingresar: ${err}`, 'error'); });
     });
   }

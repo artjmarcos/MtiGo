@@ -11,6 +11,10 @@ export const config = {
   authProviders: (import.meta.env.VITE_AUTH_PROVIDERS ?? '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean),
   /** Notificaciones push (Firebase). Solo se activa si la compilación incluyó google-services.json. */
   pushEnabled: (import.meta.env.VITE_PUSH_ENABLED ?? '').trim() === 'true',
+  /** "Aprobar y pagar" con Mercado Pago. Se activa en la compilación cuando están las credenciales. */
+  mpEnabled: (import.meta.env.VITE_MP_ENABLED ?? '').trim() === 'true',
+  /** Modo de Mercado Pago que se muestra al usuario ('test' muestra el aviso de prueba). */
+  mpMode: (import.meta.env.VITE_MP_MODE ?? 'test').trim() === 'live' ? 'live' : 'test',
   defaultCity: 'villarrica',
   defaultCenter: { lat: -39.2826, lng: -72.2272 },
   appVersion: __APP_VERSION__,
