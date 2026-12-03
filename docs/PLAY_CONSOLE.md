@@ -86,11 +86,12 @@ Datos recopilados (todos: **recopilados, no compartidos, necesarios para la func
 | Información personal → Teléfono | **Opcional**. Gestión de la cuenta (privado) |
 | Ubicación → Ubicación precisa y aproximada | **Opcional**. Funcionalidad de la app: "Usar mi ubicación", "Cerca de mí" y "Avisos cerca de ti" (zona aproximada redondeada a ~100 m, guardada solo si el usuario activa los avisos; se puede borrar) |
 | Identificadores de dispositivo u otros → ID de dispositivo | **Opcional**. Token de Firebase Cloud Messaging para enviar notificaciones push (solo si el usuario las activa) |
+| Información financiera → Otra información financiera | **Opcional**. Link de pago que el colaborador decide compartir (se muestra solo a quien aprobó su respuesta). MtiGo! no procesa pagos. |
 | Fotos y videos → Fotos | Funcionalidad de la app (evidencias) |
 | Mensajes → Otros mensajes en la app | Funcionalidad de la app (chat solicitante–colaborador) |
 | Contenido de la app → Otro contenido generado por el usuario | Funcionalidad de la app, seguridad y moderación (solicitudes, respuestas, reportes) |
 
-No hay publicidad, analítica ni datos financieros. El único identificador de dispositivo es el token de notificaciones (opcional).
+No hay publicidad ni analítica. MtiGo! no procesa pagos. El único identificador de dispositivo es el token de notificaciones (opcional).
 
 ## Permisos declarados
 

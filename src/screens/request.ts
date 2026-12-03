@@ -5,6 +5,7 @@ import * as api from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { capturePhoto, syncServerTime } from '../lib/camera';
 import { mapsLink } from '../lib/geo';
+import { openExternal, safeHttpsHost } from '../lib/external';
 import { createMap, pinIcon, type MtigoMap } from '../lib/map';
 import { EVIDENCE_LABEL, STATUS_LABEL, effectiveStatus, formatClp, formatDateTime, relativeTime, timeRemaining } from '../lib/format';
 import { LIMITS, evidencePath, validateEvidence } from '../lib/validation';
@@ -44,6 +45,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     L.marker([lat, lng], { icon: pinIcon(L), title: r.address }).addTo(map);
   }
 
+  let currentPay: api.PaymentInfo | null = null;
   async function load(): Promise<void> {
     try {
       req = await api.getRequest(id);
@@ -71,7 +73,12 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
         api.getProfileName(r.requester_id),
         relevantAssignment ? api.getProfileName(relevantAssignment.collaborator_id) : Promise.resolve(''),
       ]);
+      const [pay, rep] = await Promise.all([
+        r.status === 'aprobada' && r.reward_clp > 0 && isParticipant ? api.requestPayment(id).catch(() => null) : Promise.resolve(null),
+        r.reward_clp > 0 && !isRequester ? api.paymentReputation(r.requester_id).catch(() => null) : Promise.resolve(null),
+      ]);
       if (disposed) return;
+      currentPay = pay;
 
       const status = effectiveStatus(r.status, r.expires_at);
       const cat = categoryOf(r.category_slug);
@@ -90,11 +97,11 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
               ${r.radius_m ? html`<br><span class="muted small">Radio: ${r.radius_m} m</span>` : ''}</dd>
             <dt>${t('evidenceType')}</dt><dd>${EVIDENCE_LABEL[r.evidence_type]}</dd>
             <dt>Vence</dt><dd>${formatDateTime(r.expires_at)}${left && status === 'disponible' ? html` <span class="muted">(${t('remaining')} ${left})</span>` : ''}</dd>
-            <dt>${t('requester')}</dt><dd>${isRequester ? 'Tú' : requesterName}</dd>
+            <dt>${t('requester')}</dt><dd>${isRequester ? 'Tú' : requesterName}${rep && (rep.paid || rep.pending) ? html`<br><span class="small">${rep.paid ? `✅ ${rep.paid} ${rep.paid === 1 ? t('payRepOne') : t('payRepMany')}` : ''}${rep.paid && rep.pending ? ' · ' : ''}${rep.pending ? `⏳ ${rep.pending} ${t('payRepPending')}` : ''}</span>` : ''}</dd>
             ${relevantAssignment ? html`<dt>${t('collaborator')}</dt><dd>${relevantAssignment.collaborator_id === me ? 'Tú' : collaboratorName}</dd>` : ''}
           </dl>
         </article>
-        ${paymentsNotice()}
+        ${pay ? paymentView(pay) : paymentsNotice()}
         <div id="actions">${actions(r, status, isRequester, myAssignment, activeAssignment)}</div>
         ${evidenceView(submission, files, urls)}
         ${relevantAssignment && isParticipant ? messagesView(messages, relevantAssignment, r) : ''}
@@ -109,6 +116,36 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     } catch (e) {
       if (!disposed) mount(body, errorState(friendlyError(e)));
     }
+  }
+
+  function paymentView(p: api.PaymentInfo): Raw {
+    const amount = formatClp(p.amount_clp);
+    const host = p.payment_link ? safeHttpsHost(p.payment_link) : null;
+    if (p.my_role === 'solicitante') {
+      return html`<section class="card stack pay-card" id="pay">
+        <h3>💸 ${t('payTitle')} ${amount} ${t('payTo')} ${p.collaborator_name}</h3>
+        ${p.collaborator_confirmed_at
+          ? html`<p class="ok-text">✅ ${p.collaborator_name} ${t('payConfirmedByCollab')}</p>`
+          : html`
+            ${host ? html`<button class="btn btn-primary btn-lg block" data-action="pay-open">💳 ${t('payOpenLink')}</button>
+              <p class="muted small center">${t('payLeaving')} <b>${host}</b></p>` : html`<p>${t('payNoLink')} ${p.collaborator_name}.</p>`}
+            ${p.payment_note ? html`<p class="small">📝 ${p.collaborator_name}: “${p.payment_note}”</p>` : ''}
+            ${p.requester_marked_at
+              ? html`<p class="small">🕒 ${t('payMarkedWaiting')} ${p.collaborator_name} ${t('payMarkedWaiting2')}</p>`
+              : html`<button class="btn btn-secondary block" data-action="pay-sent">✅ ${t('payIPaid')}</button>`}`}
+        <p class="muted small">${t('payDisclaimer')}</p>
+      </section>`;
+    }
+    return html`<section class="card stack pay-card" id="pay">
+      <h3>💸 ${p.requester_name} ${t('payOwesYou')} ${amount}</h3>
+      ${p.collaborator_confirmed_at
+        ? html`<p class="ok-text">✅ ${t('payYouConfirmed')}</p>`
+        : html`
+          ${p.requester_marked_at ? html`<p class="small">💸 ${p.requester_name} ${t('paySaysPaid')}</p>` : ''}
+          ${p.payment_link ? '' : html`<p class="small">💡 ${t('payAddLinkTip')} <a href="#/perfil">${t('payAddLinkCta')}</a></p>`}
+          <button class="btn btn-primary block" data-action="pay-received">✅ ${t('payReceived')}</button>`}
+      <p class="muted small">${t('payDisclaimer')}</p>
+    </section>`;
   }
 
   function actions(r: api.RequestRow, status: string, isRequester: boolean, mine: api.Assignment | null, active: api.Assignment | null): Raw {
@@ -277,6 +314,15 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
   onAction(body, {
     retry: () => void load(),
     camera: () => void takePhoto(),
+    'pay-open': () => { if (currentPay?.payment_link) void openExternal(currentPay.payment_link); },
+    'pay-sent': async (btn) => {
+      if (!(await confirmAction(t('payIPaid'), t('payIPaidConfirm')))) return;
+      await run(btn, () => api.markPaymentSent(id), t('payMarkedToast'));
+    },
+    'pay-received': async (btn) => {
+      if (!(await confirmAction(t('payReceived'), t('payReceivedConfirm')))) return;
+      await run(btn, async () => { await api.confirmPaymentReceived(id); celebrate(); }, t('payReceivedToast'));
+    },
     accept: async (btn) => {
       await run(btn, () => api.acceptRequest(id), t('accepted'));
       $opt('.deliver', body)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -324,6 +370,7 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     approve: async (btn) => {
       if (!(await confirmAction(t('approve'), t('approveConfirm')))) return;
       await run(btn, async () => { await api.reviewEvidence(id, true, null); celebrate(); }, t('approved'));
+      $opt('#pay', body)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     },
     reject: async (btn) => {
       const res = await dialog({ title: t('rejectTitle'), danger: true, confirmText: t('reject'), input: { placeholder: t('rejectReasonPh'), required: true, minLength: 5, multiline: true } });

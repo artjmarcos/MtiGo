@@ -53,3 +53,10 @@
 - Botones "← Atrás" y "Adelante →" en todas las pantallas, como un navegador. "Atrás" sin historial vuelve al inicio (Explorar).
 - Botón atrás de Android: retrocede; en el inicio minimiza la app en vez de cerrarla.
 - Explorar: se quitó la fila de categorías (la búsqueda sigue encontrando por texto).
+
+## 0.10.0 — Pago directo (Etapa 1)
+- Perfil: "💸 Cómo te pagan" (link de pago https opcional + nota).
+- Al aprobar una solicitud con recompensa: "Paga $X a Benja" con botón al link de pago (o coordinar por chat).
+- "Ya pagué" (solicitante) y "Recibí el pago" (colaborador), con avisos y celebración.
+- Reputación de pago del solicitante visible para colaboradores (pagos confirmados / sin confirmar tras 48 h).
+- MtiGo! no cobra ni mueve dinero. Requiere ACTUALIZAR_4.sql.

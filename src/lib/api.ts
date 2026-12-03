@@ -217,3 +217,22 @@ export function updateAlertLocation(lat: number, lng: number) { return rpc<void>
 export function forgetAlertLocation() { return rpc<void>('forget_alert_location'); }
 export function registerPushToken(token: string, platform: string) { return rpc<void>('register_push_token', { p_token: token, p_platform: platform }); }
 export function unregisterPushToken(token: string) { return rpc<void>('unregister_push_token', { p_token: token }); }
+
+// ---------- Pago directo (Etapa 1: MtiGo! no mueve dinero) ----------
+export interface PaymentInfo {
+  my_role: 'solicitante' | 'colaborador'; amount_clp: number; requester_name: string; collaborator_name: string;
+  payment_link: string | null; payment_note: string | null;
+  requester_marked_at: string | null; collaborator_confirmed_at: string | null;
+}
+export async function requestPayment(requestId: string): Promise<PaymentInfo | null> {
+  return (await rpc<PaymentInfo[]>('request_payment', { p_request_id: requestId }))[0] ?? null;
+}
+export function markPaymentSent(requestId: string) { return rpc<void>('mark_payment_sent', { p_request_id: requestId }); }
+export function confirmPaymentReceived(requestId: string) { return rpc<void>('confirm_payment_received', { p_request_id: requestId }); }
+export async function paymentReputation(userId: string): Promise<{ paid: number; pending: number }> {
+  return (await rpc<{ paid: number; pending: number }[]>('payment_reputation', { p_user: userId }))[0] ?? { paid: 0, pending: 0 };
+}
+export async function myPaymentInfo(): Promise<{ payment_link: string | null; payment_note: string | null }> {
+  return (await rpc<{ payment_link: string | null; payment_note: string | null }[]>('my_payment_info'))[0] ?? { payment_link: null, payment_note: null };
+}
+export function updatePaymentInfo(link: string, note: string) { return rpc<void>('update_payment_info', { p_link: link, p_note: note }); }
