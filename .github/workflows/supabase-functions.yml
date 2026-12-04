@@ -64,6 +64,12 @@ jobs:
         run: |
           : > "$RUNNER_TEMP/push.env"
           [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | tr -d '\n')" >> "$RUNNER_TEMP/push.env"
+          MP_CLIENT_ID=$(printf '%s' "$MP_CLIENT_ID" | tr -d '[:space:]')
+          MP_CLIENT_SECRET=$(printf '%s' "$MP_CLIENT_SECRET" | tr -d '[:space:]')
+          if [ -n "$MP_CLIENT_ID" ] && ! printf '%s' "$MP_CLIENT_ID" | grep -Eq '^[0-9]{6,25}$'; then
+            echo "::error::MP_CLIENT_ID debe ser solo números (el número de la aplicación en Mercado Pago). Revisa que no hayas pegado el Client Secret o la Public Key."
+            exit 1
+          fi
           if [ -n "$MP_CLIENT_ID" ] && [ -n "$MP_CLIENT_SECRET" ]; then
             printf 'MP_CLIENT_ID=%s\nMP_CLIENT_SECRET=%s\nMP_MODE=%s\nMP_FEE_PERCENT=%s\n' "$MP_CLIENT_ID" "$MP_CLIENT_SECRET" "$MP_MODE" "$MP_FEE_PERCENT" >> "$RUNNER_TEMP/push.env"
           else
