@@ -18,7 +18,7 @@ export interface MpEnv {
 }
 
 const API = (env: MpEnv) => env.mpApi ?? 'https://api.mercadopago.com';
-const AUTH = (env: MpEnv) => env.mpAuth ?? 'https://auth.mercadopago.com';
+const AUTH = (env: MpEnv) => env.mpAuth ?? 'https://auth.mercadopago.cl';
 const f = (env: MpEnv) => env.fetch ?? fetch;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

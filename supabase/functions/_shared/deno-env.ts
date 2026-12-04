@@ -6,8 +6,8 @@ export function mpEnv(): MpEnv {
   return {
     supabaseUrl,
     serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    clientId: Deno.env.get('MP_CLIENT_ID') ?? '',
-    clientSecret: Deno.env.get('MP_CLIENT_SECRET') ?? '',
+    clientId: (Deno.env.get('MP_CLIENT_ID') ?? '').trim(),
+    clientSecret: (Deno.env.get('MP_CLIENT_SECRET') ?? '').trim(),
     mode: Deno.env.get('MP_MODE') === 'live' ? 'live' : 'test',
     feePercent: Number(Deno.env.get('MP_FEE_PERCENT') ?? '10'),
     functionsBase: `${supabaseUrl}/functions/v1`,

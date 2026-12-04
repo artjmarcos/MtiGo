@@ -39,7 +39,7 @@ describe('Mercado Pago: conectar cuenta (OAuth)', () => {
   it('arma el link de autorización con state y redirect fijo', async () => {
     const { env } = fakeEnv();
     const url = new URL(await startLink(env, 'user-benja'));
-    expect(url.origin).toBe('https://auth.mercadopago.com');
+    expect(url.origin).toBe('https://auth.mercadopago.cl');
     expect(url.searchParams.get('client_id')).toBe('APPID');
     expect(url.searchParams.get('state')).toBe(STATE);
     expect(url.searchParams.get('redirect_uri')).toBe('https://db.test/functions/v1/mp-oauth');
