@@ -112,6 +112,7 @@ try {
     await open(p, `#/pedir`);
     await p.page.waitForSelector('#ask');
     await p.page.type('#ask', `${title} Quiero saber cuántas personas hay antes de ir.`);
+    await p.page.$eval('#addr', (el) => { el.value = ''; });
     await p.page.type('#addr', 'BancoEstado, Pedro de Valdivia 640');
     await p.page.click('[data-action="reward"][data-v="otro"]');
     await p.page.type('#reward', '1500');
@@ -154,7 +155,7 @@ try {
   await signup(A, 'Ana', `ana-${Date.now()}@test.cl`);
   await waitText(A, 'No hay solicitudes disponibles');
   check('Registro de A y explorar sin datos ficticios', (await text(A)).includes('No hay solicitudes disponibles'));
-  check('Aviso de pagos deshabilitados visible', (await text(A)).includes('Pagos aún no habilitados'));
+  check('Aviso de pagos visible (modo prueba, sin dinero real)', (await text(A)).includes('modo prueba: aún no se mueve dinero real'));
 
   // Validación de formulario en el cliente.
   await open(A, `#/pedir`);
@@ -164,6 +165,14 @@ try {
   check('Formulario vacío muestra errores por campo', true);
 
   // ---- 1. A crea una solicitud ----
+  // "La app entiende lo que escribes" (lugar y plazo) — antes de usar el ayudante normal.
+  await open(A, '#/pedir');
+  await A.page.waitForSelector('#ask');
+  await A.page.type('#ask', '¿Está abierta la farmacia de la plaza? lo necesito en una hora');
+  await waitText(A, 'Entendí:');
+  const und = await A.page.evaluate(() => ({ addr: document.querySelector('#addr').value, exp: document.querySelector('#exp').value, txt: document.querySelector('#understood').textContent }));
+  check('La app entiende lugar, plazo y tema de la pregunta', und.addr === 'Farmacia de la plaza' && und.exp === '60' && /Salud/.test(und.txt), JSON.stringify(und));
+  await shot(A, '02b-entiende');
   const submitA = await createRequest(A, '¿Hay fila en BancoEstado?');
   await shot(A, '02-crear-solicitud');
   const reqId = await submitA();
@@ -310,7 +319,8 @@ try {
   await open(B, `#/solicitud/${reqMp}`);
   await click(B, '[data-action="accept"]');
   await B.page.waitForSelector('#ev-text');
-  await B.page.type('#ev-text', 'Está tranquila, unas 20 personas.');
+  await click(B, '[data-action="qa"][data-q="👍 Poca gente"]');
+  await B.page.type('#ev-text', ' · unas 20 personas');
   await B.page.click('[data-action="submit"]');
   await waitText(B, 'Esperando revisión');
   await open(A, `#/solicitud/${reqMp}`);
@@ -328,6 +338,19 @@ try {
   check('Comisión de MtiGo! (10%) va en marketplace_fee; el dinero va al colaborador', pref.marketplace_fee === 150 && mpRow.fee_clp === 150);
   await open(B, `#/solicitud/${reqMp}`);
   await waitText(B, 'Ana te pagó $1.500');
+  const [evq] = (await stack.admin.query(`select body_text from public.evidence_submissions where request_id = $1`, [reqMp])).rows;
+  check('Respuesta rápida en 2 toques llega tal cual', evq.body_text === '👍 Poca gente · unas 20 personas', evq.body_text);
+  // Modo oscuro automático (según el sistema).
+  await A.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await open(A, '#/explorar');
+  await new Promise((r) => setTimeout(r, 800));
+  const bg = await A.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  check('Modo oscuro automático de noche', bg === 'rgb(20, 17, 15)', bg);
+  await shot(A, '16-oscuro-explorar');
+  await open(A, '#/pedir');
+  await A.page.waitForSelector('#ask');
+  await shot(A, '17-oscuro-pedir');
+  await A.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   const payId = [...fakeMp.payments.keys()].at(-1);
   const wh = await fetch(`${stack.url}/functions/v1/mp-webhook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'payment', data: { id: payId }, user_id: fakeMp.SELLER_ID }) }).then((r) => r.json());
   check('Aviso repetido de Mercado Pago no paga dos veces', wh.r === 'ya_pagado', wh.r);

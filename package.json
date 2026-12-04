@@ -1,7 +1,7 @@
 {
   "name": "mtigo",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,6 +28,7 @@
     "vitest": "^5.1.1"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",

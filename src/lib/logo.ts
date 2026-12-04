@@ -9,8 +9,8 @@ const PIN = 'M512 210c-150 0-262 112-262 258 0 190 262 412 262 412s262-222 262-4
 export function logoMark(opts: { size?: number; title?: boolean } = {}): Raw {
   const { size = 72, title = false } = opts;
   return raw(`<svg class="logo-mark" width="${size}" height="${Math.round(size * 0.85)}" viewBox="60 150 904 770" role="img" aria-label="MtiGo!"${title ? '' : ' aria-hidden="true"'}>
-    <path d="${PIN}" fill="#43A047" transform="rotate(-26 512 880)"/>
-    <path d="${PIN}" fill="#FF8A00" opacity=".9" transform="rotate(26 512 880)"/>
+    <path d="${PIN}" fill="#2F7D5B" transform="rotate(-26 512 880)"/>
+    <path d="${PIN}" fill="#E8735A" opacity=".9" transform="rotate(26 512 880)"/>
     <circle cx="512" cy="560" r="46" fill="#fff"/>
   </svg>`);
 }

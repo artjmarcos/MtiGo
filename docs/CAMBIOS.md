@@ -66,3 +66,10 @@
 - Solicitud: "✅ Aprobar y pagar $X" → Checkout Pro a nombre del colaborador, con comisión de MtiGo! (marketplace_fee 10%).
 - La solicitud se aprueba sola cuando Mercado Pago confirma el pago (webhook + regreso verificados contra la API).
 - Sin Mercado Pago conectado sigue el pago directo. Requiere ACTUALIZAR_5.sql y docs/MERCADOPAGO.md.
+
+## 0.12.0 — Estilo Sereno, voz y menos pasos
+- Nuevo estilo "Sereno" (crema cálido, verde salvia, coral, bordes redondeados) y modo oscuro automático según el sistema.
+- 🎤 Pedir hablando: dictar la pregunta (y la respuesta del colaborador).
+- ✨ La app entiende lo que escribes: completa lugar, plazo y tema ("antes de las 12", "en una hora", "farmacia de la plaza").
+- ⚡ Respuestas rápidas en 2 toques para el colaborador (Poca gente, Mucha fila, Cerrado…).
+- Aviso de pagos acorde a Mercado Pago (modo prueba).

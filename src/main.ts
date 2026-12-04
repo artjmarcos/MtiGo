@@ -124,8 +124,14 @@ function notConfigured(): void {
 async function start(): Promise<void> {
   setLocale('es');
   if (Capacitor.isNativePlatform()) {
-    StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
-    StatusBar.setBackgroundColor({ color: '#FFF8F0' }).catch(() => undefined);
+    // Barra de estado acorde al modo claro/oscuro del sistema (estilo Sereno).
+    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const paintBar = (): void => {
+      StatusBar.setStyle({ style: dark.matches ? Style.Dark : Style.Light }).catch(() => undefined);
+      StatusBar.setBackgroundColor({ color: dark.matches ? '#14110F' : '#FBF7F2' }).catch(() => undefined);
+    };
+    paintBar();
+    dark.addEventListener('change', paintBar);
   }
   if (!isConfigured()) { notConfigured(); await SplashScreen.hide().catch(() => undefined); return; }
 
