@@ -100,6 +100,7 @@ No hay publicidad ni analítica. MtiGo! no procesa pagos. El único identificado
 | `INTERNET` | Conexión con el servidor de MtiGo! |
 | `CAMERA` | Tomar fotos de evidencia en el momento, dentro de la app. No se permite usar fotos de la galería, para que la información sea actual. |
 | `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | Solo en primer plano: "Usar mi ubicación", "Cerca de mí" y, con "Avisos cerca de ti" activado, actualizar la zona aproximada al abrir la app. Nunca en segundo plano. |
+| `RECORD_AUDIO` | Dictar la pregunta o la respuesta con la voz (botón 🎤). El audio lo procesa el reconocedor de voz de Google del dispositivo; MtiGo! solo recibe el texto y no guarda audio. |
 | `POST_NOTIFICATIONS` | Avisar de solicitudes cercanas y de novedades de las propias solicitudes (aceptada, evidencia entregada, aprobada). El usuario lo activa desde la app. |
 
 La cámara solo se usa mientras la persona está tomando una foto de evidencia. No se piden permisos de almacenamiento ni de galería.

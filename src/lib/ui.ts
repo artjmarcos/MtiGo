@@ -1,3 +1,4 @@
+import { config } from '../config';
 // Componentes de interfaz: avisos breves, diálogos de confirmación y estados.
 import { canGoForward } from './history';
 import { html, raw, escapeHtml, type Raw } from './dom';
@@ -116,7 +117,10 @@ export function paymentsNotice(opts: { dismissible?: boolean } = {}): Raw {
     try { hidden = localStorage.getItem(KEY) === '1'; } catch { /* sin almacenamiento */ }
     if (hidden) return raw('');
   }
-  return html`<div class="notice-pay" role="note"><span>💳 Pagos aún no habilitados: la recompensa es referencial.</span>
+  const msg = config.mpEnabled
+    ? (config.mpMode === 'test' ? '💳 Pagos con Mercado Pago en modo prueba: aún no se mueve dinero real.' : '💳 Puedes pagar con Mercado Pago al aprobar, o directo a quien te ayudó.')
+    : '💳 Pagos aún no habilitados: la recompensa es referencial.';
+  return html`<div class="notice-pay" role="note"><span>${msg}</span>
     ${opts.dismissible ? html`<button type="button" class="x" aria-label="Ocultar aviso" data-hide-pay>✕</button>` : ''}</div>`;
 }
 
@@ -129,9 +133,9 @@ export function celebrate(): void {
   let hearts = '';
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    hearts += `<svg class="h" viewBox="0 0 24 24" style="--dx:${Math.round(Math.cos(a) * 160)}px;--dy:${Math.round(Math.sin(a) * 200)}px;animation-delay:${0.25 + (i % 3) * 0.05}s"><path d="M12 21s-7-4.5-9.5-9C.8 8.6 3 5 6.5 5c2 0 3.5 1.2 5.5 3 2-1.8 3.5-3 5.5-3C21 5 23.2 8.6 21.5 12 19 16.5 12 21 12 21z" fill="${i % 2 ? '#FF8A00' : '#43A047'}"/></svg>`;
+    hearts += `<svg class="h" viewBox="0 0 24 24" style="--dx:${Math.round(Math.cos(a) * 160)}px;--dy:${Math.round(Math.sin(a) * 200)}px;animation-delay:${0.25 + (i % 3) * 0.05}s"><path d="M12 21s-7-4.5-9.5-9C.8 8.6 3 5 6.5 5c2 0 3.5 1.2 5.5 3 2-1.8 3.5-3 5.5-3C21 5 23.2 8.6 21.5 12 19 16.5 12 21 12 21z" fill="${i % 2 ? '#E8735A' : '#2F7D5B'}"/></svg>`;
   }
-  el.innerHTML = `<svg class="big" viewBox="60 150 904 770"><path d="${pin}" fill="#43A047" transform="rotate(-26 512 880)"/><path d="${pin}" fill="#FF8A00" opacity=".9" transform="rotate(26 512 880)"/><circle cx="512" cy="560" r="46" fill="#fff"/></svg>${hearts}`;
+  el.innerHTML = `<svg class="big" viewBox="60 150 904 770"><path d="${pin}" fill="#2F7D5B" transform="rotate(-26 512 880)"/><path d="${pin}" fill="#E8735A" opacity=".9" transform="rotate(26 512 880)"/><circle cx="512" cy="560" r="46" fill="#fff"/></svg>${hearts}`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1500);
 }

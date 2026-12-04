@@ -7,6 +7,9 @@ import { capturePhoto, syncServerTime } from '../lib/camera';
 import { mapsLink } from '../lib/geo';
 import { openExternal, safeHttpsHost } from '../lib/external';
 import { canPayWithMp, payWithMp } from '../lib/mercadopago';
+import { listenOnce, voiceAvailable } from '../lib/voice';
+
+const QUICK_ANSWERS = ['👍 Poca gente', '🙂 Algo de fila', '😬 Mucha fila', '✅ Está abierto', '🔒 Está cerrado', '🚗 Hay estacionamiento', '🌧️ Está lloviendo'];
 import { config } from '../config';
 import { createMap, pinIcon, type MtigoMap } from '../lib/map';
 import { EVIDENCE_LABEL, STATUS_LABEL, effectiveStatus, formatClp, formatDateTime, relativeTime, timeRemaining } from '../lib/format';
@@ -43,11 +46,13 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
     reqMap = await createMap(el, { lat, lng }, 17);
     if (disposed) { reqMap.destroy(); return; }
     const { L, map } = reqMap;
-    if (r.radius_m) L.circle([lat, lng], { radius: r.radius_m, color: '#FF9800', weight: 2, fillOpacity: 0.08 }).addTo(map);
+    if (r.radius_m) L.circle([lat, lng], { radius: r.radius_m, color: '#E8735A', weight: 2, fillOpacity: 0.08 }).addTo(map);
     L.marker([lat, lng], { icon: pinIcon(L), title: r.address }).addTo(map);
   }
 
   let currentPay: api.PaymentInfo | null = null;
+  let voiceOk = false;
+  void voiceAvailable().then((ok) => { voiceOk = ok; body.querySelectorAll<HTMLElement>('[data-action="mic-ev"]').forEach((b) => { b.hidden = !ok; }); });
   let canPayMp = false;
   let pollUntil = 0;
   async function load(): Promise<void> {
@@ -196,7 +201,13 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
         <div class="row gap" id="pickers" ${photos.length >= LIMITS.maxPhotos ? raw('hidden') : ''}>
           <button type="button" class="btn btn-teal btn-lg grow" data-action="camera">📷 ${t('takePhoto')}</button></div>
         <label class="label" for="ev-text">${t('yourAnswer')}${needsText ? ' *' : ' (opcional)'}</label>
-        <textarea class="input" id="ev-text" rows="3" maxlength="${LIMITS.evidenceTextMax}" placeholder="${t('yourAnswerPh')}"></textarea>
+        <div class="chips wrap-chips" role="group" aria-label="${t('quickAnswers')}">
+          ${QUICK_ANSWERS.map((q) => html`<button type="button" class="chip-btn ${draftText.includes(q) ? 'on' : ''}" data-action="qa" data-q="${q}">${q}</button>`)}
+        </div>
+        <div class="ask-wrap">
+          <textarea class="input" id="ev-text" rows="3" maxlength="${LIMITS.evidenceTextMax}" placeholder="${t('yourAnswerPh')}"></textarea>
+          <button type="button" class="mic-btn" data-action="mic-ev" aria-label="${t('voiceAsk')}" ${voiceOk ? '' : raw('hidden')}>🎤</button>
+        </div>
         <p class="muted small">🔒 Las fotos se toman en el momento con la cámara de la app y llevan fecha y hora del servidor. No se aceptan fotos de la galería.</p>
         <p class="field-error" id="ev-err" role="alert" hidden></p>
         <button class="btn btn-primary btn-lg block" data-action="submit">📤 ${t('sendEvidence')}</button>
@@ -339,6 +350,28 @@ export function renderRequest(root: HTMLElement, params: Record<string, string>)
         await payWithMp(id);
       } catch (e) { toast(friendlyError(e), 'error'); void load(); }
     }),
+    // Respuestas rápidas: un toque agrega (o quita) la frase.
+    qa: (el) => {
+      const ta = $opt('#ev-text', body) as HTMLTextAreaElement | null;
+      const q = el.dataset.q ?? '';
+      if (!ta || !q) return;
+      const parts = ta.value.split(/\s*·\s*|\n/).map((x) => x.trim()).filter(Boolean);
+      const i = parts.indexOf(q);
+      if (i >= 0) parts.splice(i, 1); else parts.unshift(q);
+      ta.value = parts.join(' · ');
+      draftText = ta.value;
+      el.classList.toggle('on', i < 0);
+    },
+    'mic-ev': (btn) => void (async () => {
+      const ta = $opt('#ev-text', body) as HTMLTextAreaElement | null;
+      if (!ta) return;
+      btn.classList.add('listening');
+      try {
+        const said = await listenOnce(t('voiceAnswer'));
+        if (said) { ta.value = ta.value.trim() ? `${ta.value.trim()} · ${said}` : said; draftText = ta.value; }
+      } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); }
+      finally { btn.classList.remove('listening'); }
+    })(),
     'pay-open': () => { if (currentPay?.payment_link) void openExternal(currentPay.payment_link); },
     'pay-sent': async (btn) => {
       if (!(await confirmAction(t('payIPaid'), t('payIPaidConfirm')))) return;

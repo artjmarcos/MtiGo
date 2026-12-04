@@ -2,6 +2,8 @@ import { t } from '../i18n';
 import { html, mount, $, $opt, onAction, busy, inputValue, raw } from '../lib/dom';
 import { screenHeader, toast } from '../lib/ui';
 import { IDEAS, guessCategory, titleFromAsk } from '../lib/quick';
+import { understand } from '../lib/understand';
+import { listenOnce, voiceAvailable } from '../lib/voice';
 import { createRequest } from '../lib/api';
 import { friendlyError } from '../lib/errors';
 import { getCurrentPosition, round6 } from '../lib/geo';
@@ -32,7 +34,11 @@ export function renderCreate(root: HTMLElement): () => void {
     <div class="content">
       <form id="f" novalidate class="stack quick">
         <label class="ask-label" for="ask">${t('askLabel')}</label>
-        <textarea class="input ask" id="ask" rows="3" maxlength="${LIMITS.descriptionMax}" placeholder="${t('askPh')}"></textarea>
+        <div class="ask-wrap">
+          <textarea class="input ask" id="ask" rows="3" maxlength="${LIMITS.descriptionMax}" placeholder="${t('askPh')}"></textarea>
+          <button type="button" class="mic-btn" data-action="mic" aria-label="${t('voiceAsk')}" title="${t('voiceAsk')}" hidden>🎤</button>
+        </div>
+        <p class="understood small" id="understood" hidden></p>
         <div class="chips" role="group" aria-label="Ideas rápidas">
           ${IDEAS.map((i, n) => html`<button type="button" class="chip-btn" data-action="idea" data-i="${n}">${i.icon} ${i.label}</button>`)}
         </div>
@@ -86,11 +92,44 @@ export function renderCreate(root: HTMLElement): () => void {
     ($('#cat', root) as HTMLInputElement).value = slug;
     root.querySelectorAll<HTMLElement>('[data-action="cat"]').forEach((b) => b.classList.toggle('on', b.dataset.slug === slug));
     const c = state.categories.find((x) => x.slug === slug);
-    $('#more-sum', root).textContent = c ? `· ${c.icon} ${c.name_es} · 2 h` : '';
+    const ex = root.querySelector<HTMLSelectElement>('#exp');
+    const exLabel = ex?.selectedOptions[0]?.textContent ?? '2 horas';
+    $('#more-sum', root).textContent = c ? `· ${c.icon} ${c.name_es} · ${exLabel}` : '';
   }
   setCategory(guessCategory('', slugs));
   const ask = $('#ask', root) as HTMLTextAreaElement;
-  ask.addEventListener('input', () => { if (!catManual) setCategory(guessCategory(ask.value, slugs)); });
+  const addrInput = $('#addr', root) as HTMLInputElement;
+  const expSelect = $('#exp', root) as HTMLSelectElement;
+  let addrManual = false;
+  let expManual = false;
+  let autoAddr = '';
+  addrInput.addEventListener('input', () => { addrManual = addrInput.value.trim() !== '' && addrInput.value !== autoAddr; });
+  expSelect.addEventListener('change', () => { expManual = true; setCategory(($('#cat', root) as HTMLInputElement).value); });
+
+  // "La app entiende lo que escribes": lugar y plazo salen de la pregunta.
+  function applyUnderstanding(): void {
+    const u = understand(ask.value);
+    const bits: string[] = [];
+    if (u.place && !addrManual) { addrInput.value = u.place; autoAddr = u.place; bits.push(`📍 ${u.place}`); }
+    else if (!addrManual && autoAddr && addrInput.value === autoAddr) { addrInput.value = ''; autoAddr = ''; }
+    if (u.minutes && !expManual) {
+      let opt = [...expSelect.options].find((o) => Number(o.value) === u.minutes);
+      if (!opt) { opt = new Option(u.deadlineLabel ?? `${u.minutes} min`, String(u.minutes)); opt.dataset.auto = '1'; expSelect.add(opt, 0); }
+      expSelect.value = String(u.minutes);
+      setCategory(($('#cat', root) as HTMLInputElement).value);
+      bits.push(`⏰ ${u.deadlineLabel}`);
+    }
+    const c = state.categories.find((x) => x.slug === ($('#cat', root) as HTMLInputElement).value);
+    if (c && c.slug !== 'otro' && ask.value.trim()) bits.unshift(`${c.icon} ${c.name_es}`);
+    const box = $('#understood', root);
+    box.hidden = bits.length === 0 || ask.value.trim().length < 6;
+    box.textContent = `✨ ${t('understood')} ${bits.join(' · ')}`;
+  }
+  ask.addEventListener('input', () => {
+    if (!catManual) setCategory(guessCategory(ask.value, slugs));
+    applyUnderstanding();
+  });
+  void voiceAvailable().then((ok) => { const b = root.querySelector<HTMLElement>('[data-action="mic"]'); if (b) b.hidden = !ok; });
 
   const locBox = $('#loc', root);
   let picker: MtigoMap | null = null;
@@ -144,6 +183,17 @@ export function renderCreate(root: HTMLElement): () => void {
       input.hidden = true;
       input.value = el.dataset.v ?? '500';
     },
+    mic: (btn) => void (async () => {
+      btn.classList.add('listening');
+      try {
+        const said = await listenOnce(t('voicePrompt'));
+        if (said) {
+          ask.value = ask.value.trim() ? `${ask.value.trim()} ${said}` : said.charAt(0).toUpperCase() + said.slice(1);
+          ask.dispatchEvent(new Event('input'));
+        }
+      } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); }
+      finally { btn.classList.remove('listening'); }
+    })(),
     idea: (el) => {
       const idea = IDEAS[Number(el.dataset.i)];
       if (!idea) return;

@@ -158,7 +158,7 @@ async function drawMap(el: HTMLElement, items: ListedRequest[]): Promise<() => v
   const m = await createMap(el, center, 14);
   const { L, map } = m;
   if (state.lastCoords) {
-    L.circleMarker([state.lastCoords.lat, state.lastCoords.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#009688', fillOpacity: 1 }).addTo(map).bindTooltip('Tú');
+    L.circleMarker([state.lastCoords.lat, state.lastCoords.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#2F7D5B', fillOpacity: 1 }).addTo(map).bindTooltip('Tú');
   }
   const bounds: [number, number][] = [];
   for (const r of items) {
