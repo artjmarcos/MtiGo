@@ -26,7 +26,7 @@ export class TestDb {
     if (fresh) rmSync(this.dir, { recursive: true, force: true });
     this.pg = new EmbeddedPostgres({
       databaseDir: this.dir, user: 'postgres', password: 'postgres', port: this.port,
-      persistent: true, createPostgresUser: true, onLog: () => {}, onError: () => {},
+      persistent: true, createPostgresUser: process.getuid?.() === 0, onLog: () => {}, onError: () => {},
     });
     if (fresh) await this.pg.initialise();
     await this.pg.start();

@@ -58,7 +58,7 @@ async function waitHttp(url, ms = 30000) {
 export async function startStack() {
   rmSync(DATA, { recursive: true, force: true });
   mkdirSync(FILES, { recursive: true });
-  const db = new EmbeddedPostgres({ databaseDir: `${DATA}/pg`, user: 'postgres', password: 'postgres', port: PG_PORT, persistent: false, createPostgresUser: true, onLog: () => {}, onError: () => {} });
+  const db = new EmbeddedPostgres({ databaseDir: `${DATA}/pg`, user: 'postgres', password: 'postgres', port: PG_PORT, persistent: false, createPostgresUser: process.getuid?.() === 0, onLog: () => {}, onError: () => {} });
   await db.initialise();
   await db.start();
   const admin = new pg.Client({ host: 'localhost', port: PG_PORT, user: 'postgres', password: 'postgres', database: 'postgres' });

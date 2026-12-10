@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit -p .",
     "build": "tsc --noEmit -p . && vite build",
     "test:unit": "vitest run",
-    "test:db": "node --test --test-reporter=spec tests/db/*.test.mjs",
+    "test:db": "node --test --test-concurrency=1 --test-reporter=spec tests/db/*.test.mjs",
     "test": "npm run test:unit && npm run test:db",
     "images": "node scripts/make-images.mjs",
     "android:sync": "npm run build && cap sync android",
